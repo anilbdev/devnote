@@ -31,9 +31,9 @@ How the code fits together, and the rules it must keep, are in [AGENTS.md](AGENT
 2. Set the version: `npm version --no-git-tag-version 0.7.0`.
 3. Run `npm run typecheck`, `npm test` and `npm run test:e2e`.
 4. Run `npm run package`, install the `.vsix` with **Extensions: Install from VSIX**, and try it.
-5. Commit, tag the commit `v0.7.0` and push.
+5. Open a pull request. Once it is merged, tag that commit `v0.8.1` and push the tag.
 6. Upload the `.vsix` on the [publisher page](https://marketplace.visualstudio.com/manage).
 
-The Marketplace shows `README.md` and `CHANGELOG.md` from the package. Their pictures are loaded from this repository's `main` branch, so push before you publish, and use PNG because SVG is refused. A version number can be published only once, and the extension's ID (`anilbdev.kurukkan-notes`) can never change.
+The Marketplace shows `README.md` and `CHANGELOG.md` from the package. Their pictures are loaded from this repository's `main` branch, so merge before you publish, and use PNG because SVG is refused. A version number can be published only once, and the extension's ID (`anilbdev.kurukkan-notes`) can never change.
 
 If the build stops because a package has no licence file, add its licence text to `licenses/` and `scripts/notices.mjs`.
