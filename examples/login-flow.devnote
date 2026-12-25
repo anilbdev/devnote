@@ -1,0 +1,38 @@
+{
+  "type": "devnote",
+  "version": 1,
+  "title": "Login flow",
+  "blocks": [
+    {
+      "id": "b1",
+      "type": "text",
+      "content": [
+        "Token refresh fails after 1 hour.",
+        "Check the clock on the server."
+      ]
+    },
+    {
+      "id": "b2",
+      "type": "markdown",
+      "content": [
+        "## Suggested fix",
+        "",
+        "Call `refresh()` before the token expires."
+      ]
+    },
+    {
+      "id": "b3",
+      "type": "diagram",
+      "engine": "excalidraw",
+      "caption": "Token refresh",
+      "data": {
+        "type": "excalidraw",
+        "version": 2,
+        "source": "devnote",
+        "elements": [],
+        "appState": {},
+        "files": {}
+      }
+    }
+  ]
+}
