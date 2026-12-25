@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Kurukkan fox</title>
+  <rect width="128" height="128" rx="28" fill="#1F2A44"/>
+  <!-- ears and head -->
+  <path d="M22 20 L51 41 Q64 37 77 41 L106 20 Q112 48 107 68 Q100 86 70 109 Q64 113 58 109 Q28 86 21 68 Q16 48 22 20Z" fill="#F47B20" stroke="#F47B20" stroke-width="4" stroke-linejoin="round"/>
+  <!-- inner ears -->
+  <path d="M29 33 L43 44 Q34 49 30 57 Q27 45 29 33Z M99 33 L85 44 Q94 49 98 57 Q101 45 99 33Z" fill="#1F2A44"/>
+  <!-- cheeks -->
+  <path d="M20 66 Q44 64 55 83 Q59 91 64 91 Q69 91 73 83 Q84 64 108 66 Q101 86 70 109 Q64 113 58 109 Q27 86 20 66Z" fill="#FFF4E6"/>
+  <!-- eyes -->
+  <ellipse cx="45" cy="63" rx="5" ry="6" fill="#1F2A44"/>
+  <ellipse cx="83" cy="63" rx="5" ry="6" fill="#1F2A44"/>
+  <!-- nose -->
+  <path d="M55 98 Q64 93 73 98 Q71 107 64 110 Q57 107 55 98Z" fill="#1F2A44"/>
+</svg>
