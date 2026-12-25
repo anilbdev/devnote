@@ -1,4 +1,4 @@
-# Devnote builds
+# Kurukkan Notes builds
 
 Installable files only. The code is on the `main` branch.
 
