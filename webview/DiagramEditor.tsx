@@ -10,13 +10,12 @@ const USER_INPUT = ["pointerdown", "keydown", "paste", "drop"] as const;
 
 type Props = {
   scene: Scene;
-  readOnly: boolean;
   /** Called on every change. `take` returns the drawing, or nothing if it is the same. */
   onChange(take: () => Scene | undefined): void;
 };
 
 /** Reads `scene` once. Give it a new `key` to show another drawing. */
-export default function DiagramEditor({ scene, readOnly, onChange }: Props) {
+export default function DiagramEditor({ scene, onChange }: Props) {
   const api = useRef<ExcalidrawImperativeAPI | null>(null);
   /** The drawing as the file has it, to tell real changes from selection and scrolling. */
   const saved = useRef<string>(undefined);
@@ -71,11 +70,8 @@ export default function DiagramEditor({ scene, readOnly, onChange }: Props) {
         api.current = value;
       }}
       initialData={{ ...restore(scene, null, null), scrollToContent: true }}
-      viewModeEnabled={readOnly}
       theme={isLightTheme() ? "light" : "dark"}
-      onChange={() => {
-        if (!readOnly) onChange(take);
-      }}
+      onChange={() => onChange(take)}
       UIOptions={{
         canvasActions: {
           loadScene: false,

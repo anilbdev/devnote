@@ -1,17 +1,18 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { DiagramBlock as DiagramBlockData } from "../src/format";
 
 type Props = {
   block: DiagramBlockData;
-  readOnly: boolean;
+  isView: boolean;
   onOpen(): void;
   onCaption(caption: string): void;
 };
 
-/** A picture of the drawing. A click opens the large editor. */
-export function DiagramBlock({ block, readOnly, onOpen, onCaption }: Props) {
+/** A picture of the drawing. A click opens the large editor, or in View a larger picture. */
+export function DiagramBlock({ block, isView, onOpen, onCaption }: Props) {
   const { data, caption = "" } = block;
   const [picture, setPicture] = useState<string>();
+  const large = useRef<HTMLDialogElement>(null);
   const [failed, setFailed] = useState(false);
 
   const isEmpty =
@@ -39,7 +40,9 @@ export function DiagramBlock({ block, readOnly, onOpen, onCaption }: Props) {
     };
   }, [isEmpty, data]);
 
-  const action = readOnly ? "Open diagram" : "Edit diagram";
+  const action = isView ? "Enlarge diagram" : "Edit diagram";
+  // An empty drawing, or one that failed, has nothing to enlarge.
+  const open = isView ? () => picture && large.current?.showModal() : onOpen;
   return (
     <figure className="diagram">
       <button
@@ -47,19 +50,25 @@ export function DiagramBlock({ block, readOnly, onOpen, onCaption }: Props) {
         className="preview"
         aria-label={caption ? `${action}: ${caption}` : action}
         title={action}
-        onClick={onOpen}
+        onClick={open}
       >
         {isEmpty ? (
           "Empty diagram"
         ) : failed ? (
-          "This diagram can't be previewed. Click to open it."
+          isView ? "This diagram can't be shown." : "This diagram can't be previewed. Click to open it."
         ) : picture ? (
           <img src={picture} alt="" />
         ) : (
           "Loading diagram…"
         )}
       </button>
-      {readOnly ? (
+      {isView && picture && (
+        <dialog ref={large} className="large" aria-label={caption || "Diagram"} onClick={() => large.current?.close()}>
+          <img src={picture} alt="" />
+          <button type="button">Close</button>
+        </dialog>
+      )}
+      {isView ? (
         caption && <figcaption>{caption}</figcaption>
       ) : (
         <input

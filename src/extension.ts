@@ -8,11 +8,10 @@ const VIEW_TYPE = "kurukkanNotes.editor";
 const FLUSH_TIMEOUT_MS = 1000;
 
 export function activate(context: vscode.ExtensionContext) {
+  const editors = new NoteEditorProvider(context.extensionUri);
   context.subscriptions.push(
-    vscode.window.registerCustomEditorProvider(
-      VIEW_TYPE,
-      new NoteEditorProvider(context.extensionUri),
-    ),
+    vscode.window.registerCustomEditorProvider(VIEW_TYPE, editors),
+    vscode.commands.registerCommand("kurukkanNotes.toggleView", () => editors.toggleView()),
     vscode.commands.registerCommand("kurukkanNotes.newNote", newNote),
   );
 }
@@ -31,10 +30,18 @@ async function newNote() {
 }
 
 class NoteEditorProvider implements vscode.CustomTextEditorProvider {
+  private readonly panels = new Set<vscode.WebviewPanel>();
+
   constructor(private readonly extensionUri: vscode.Uri) {}
+
+  toggleView() {
+    const active = [...this.panels].find((panel) => panel.active);
+    active?.webview.postMessage({ type: "toggleView" } satisfies ToPage);
+  }
 
   resolveCustomTextEditor(document: vscode.TextDocument, panel: vscode.WebviewPanel) {
     const { webview } = panel;
+    this.panels.add(panel);
     const assets = vscode.Uri.joinPath(this.extensionUri, "dist", "webview");
     webview.options = { enableScripts: true, localResourceRoots: [assets] };
 
@@ -149,6 +156,7 @@ class NoteEditorProvider implements vscode.CustomTextEditorProvider {
       }),
     ];
     panel.onDidDispose(() => {
+      this.panels.delete(panel);
       for (const subscription of subscriptions) subscription.dispose();
     });
 

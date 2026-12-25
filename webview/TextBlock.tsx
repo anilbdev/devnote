@@ -7,14 +7,13 @@ import { docToLines, linesToDoc, plugins, sliceToText } from "./richText";
 
 type Props = {
   content: Line[];
-  readOnly: boolean;
   autoFocus: boolean;
   onChange(content: Line[]): void;
 };
 
 /** Text with lists, bold, italic and strikethrough. Everything else shows as typed. */
 export function TextBlock(props: Props) {
-  const { content, readOnly, autoFocus } = props;
+  const { content, autoFocus } = props;
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const latest = useRef(props);
@@ -25,7 +24,6 @@ export function TextBlock(props: Props) {
   useLayoutEffect(() => {
     const editor = new EditorView(host.current!, {
       state: EditorState.create({ doc: linesToDoc(shown.current), plugins }),
-      editable: () => !latest.current.readOnly,
       attributes: {
         class: "text",
         role: "textbox",

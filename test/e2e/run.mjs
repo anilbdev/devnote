@@ -507,6 +507,139 @@ const tests = {
     await app.close();
   },
 
+  async "view mode shows the note and changes nothing"() {
+    const note = JSON.parse(example);
+    note.title = "Login";
+    note.blocks[1] = {
+      id: "list",
+      type: "text",
+      content: [{ list: "ordered", start: 3, text: ["see ", { text: "this", bold: true }] }, { list: "ordered", text: "next" }, "end"],
+    };
+    note.blocks.splice(2, 0, { id: "md", type: "markdown", content: ["## Steps", "", "[site](https://example.com)"] });
+    const shape = { id: "r", type: "rectangle", x: 0, y: 0, width: 200, height: 100, angle: 0, strokeColor: "#1e1e1e", backgroundColor: "transparent", fillStyle: "solid", strokeWidth: 2, strokeStyle: "solid", roughness: 1, opacity: 100, groupIds: [], frameId: null, roundness: null, seed: 1, version: 1, versionNonce: 1, isDeleted: false, boundElements: null, updated: 1, link: null, locked: false };
+    note.blocks.at(-1).data = { ...note.blocks.at(-1).data, elements: [shape] };
+    note.blocks.at(-1).caption = "The flow";
+    const file = JSON.stringify(note, null, 2);
+    await writeFile(fileIn("view.kkn"), file);
+    const { app, window, problems } = await launch("view.kkn");
+    let frame = await editorFrame(window, textBlock);
+    const button = (name) => frame.locator(".switch").getByText(name);
+    assert.equal(await button("Edit").getAttribute("aria-pressed"), "true", "notes open in Edit");
+
+    await button("View").click();
+    await frame.locator(".page.view").waitFor();
+    await preview(frame).waitFor();
+    assert.equal(await frame.locator("input, textarea, [contenteditable=true], .tools, .add").count(), 0);
+    assert.equal(await frame.locator("h1.title").innerText(), "Login");
+    assert.equal(await frame.locator('[data-id="list"] .text').innerText(), "3. see this\n4. next\nend");
+    assert.equal(await frame.locator('[data-id="list"] strong').innerText(), "this");
+    assert.equal(await frame.locator("figcaption").innerText(), "The flow");
+    await window.screenshot({ path: path.join(shots, "view.png") });
+
+    await frame.locator(".markdown h2").click();
+    await window.keyboard.type("nothing");
+    await app.evaluate(({ clipboard }) => clipboard.writeText("pasted"));
+    await window.keyboard.press("Control+v");
+    await window.keyboard.press("Control+z");
+    await window.waitForTimeout(600);
+    assert.equal(await frame.locator("textarea").count(), 0);
+    assert.equal(await isDirty(window), false);
+
+    // A diagram opens as a larger picture, which Escape or a click closes.
+    const large = frame.locator("dialog[open]");
+    await frame.getByLabel("Enlarge diagram: The flow").click();
+    await large.waitFor();
+    await window.waitForTimeout(300);
+    await window.screenshot({ path: path.join(shots, "view-large.png") });
+    const { width } = await large.locator("img").boundingBox();
+    assert.ok(width > (await preview(frame).boundingBox()).width, "larger than on the page");
+    await window.keyboard.press("Escape");
+    await until(async () => (await large.count()) === 0, "Escape closes it");
+    await frame.getByLabel("Enlarge diagram: The flow").click();
+    await large.click({ position: { x: 100, y: 100 } });
+    await until(async () => (await large.count()) === 0, "a click closes it");
+
+    // The mode stays when coming back from another tab.
+    await window.keyboard.press("Control+n");
+    await window.locator(".tab.active", { hasText: "Untitled" }).waitFor();
+    await window.locator(".tab", { hasText: "view.kkn" }).click();
+    frame = await editorFrame(window, ".page.view");
+    assert.equal(await isDirty(window), false);
+    assert.equal(await readFile(fileIn("view.kkn"), "utf8"), file, "the file is untouched");
+
+    // Typing is kept when switching at once, and undo works again in Edit.
+    await button("Edit").click();
+    const area = frame.locator('[data-id="list"]').locator(textBlock);
+    await area.click();
+    await window.keyboard.press("Control+End");
+    await window.keyboard.type("ing");
+    await button("View").click();
+    await until(async () => /ending$/.test(await frame.locator('[data-id="list"] .text').innerText()), "typing shows");
+    await window.keyboard.press("Control+z");
+    await window.waitForTimeout(400);
+    await save(window);
+    assert.equal((await readNote("view.kkn")).blocks[1].content[2], "ending", "View ignores undo");
+
+    // The command does the same as the switch.
+    await window.keyboard.press("Control+Shift+p");
+    const dialog = window.locator(".quick-input-widget input[type=text]");
+    await dialog.waitFor();
+    await dialog.fill(">Kurukkan Notes: Switch");
+    await window.locator(".quick-input-list .focused", { hasText: "Switch Between View and Edit" }).waitFor();
+    await window.keyboard.press("Enter");
+    await area.waitFor();
+    await frame.locator("h1.title, .page.view").first().waitFor({ state: "detached" });
+    await area.click();
+    await window.keyboard.press("Control+z");
+    await until(async () => /end$/.test(await area.innerText()), "undo in Edit");
+    assert.deepEqual(problems, []);
+    await app.close();
+  },
+
+  async "view mode in a long note"() {
+    const blocks = Array.from({ length: 400 }, (_, n) => ({
+      id: `b${n}`,
+      type: n % 2 ? "markdown" : "text",
+      content: Array.from({ length: 1 + ((n * 7) % 23) }, (_, line) => `Block ${n} line ${line}`),
+    }));
+    await writeFile(fileIn("longview.kkn"), JSON.stringify({ type: "kurukkan-notes", version: 1, blocks }, null, 2));
+    const { app, window } = await launch("longview.kkn");
+    const frame = await editorFrame(window, textBlock);
+    const area = await window.locator(".tab.active").boundingBox();
+    await window.mouse.move(area.x + 500, 500);
+    for (let n = 0; n < 40; n++) {
+      await window.mouse.wheel(0, 400);
+      await window.waitForTimeout(20);
+    }
+    await window.waitForTimeout(800);
+    const topBlock = () =>
+      frame.evaluate(() => {
+        for (const slot of document.querySelectorAll(".slot")) {
+          const { top, bottom } = slot.getBoundingClientRect();
+          if (bottom > 0) return { id: slot.dataset.id, top: Math.round(top) };
+        }
+      });
+    const before = await topBlock();
+    assert.notEqual(before.id, "b0");
+    for (const mode of ["View", "Edit", "View"]) {
+      await frame.locator(".switch").getByText(mode).click();
+      await window.waitForTimeout(600);
+      const after = await topBlock();
+      assert.equal(after.id, before.id, mode);
+      assert.ok(Math.abs(after.top - before.top) < 3, `same place in ${mode}: ${before.top}, ${after.top}`);
+    }
+
+    // Copying everything includes blocks that are far from the window.
+    await frame.locator(".view").click({ position: { x: 5, y: 5 }, force: true }).catch(() => {});
+    await window.keyboard.press("Control+a");
+    await window.keyboard.press("Control+c");
+    let copied = "";
+    await until(async () => (copied = await app.evaluate(({ clipboard }) => clipboard.readText())).includes("Block 399 line 0"), "copied");
+    for (let n = 0; n < 400; n++) assert.ok(copied.includes(`Block ${n} line 0`), `block ${n} copied`);
+    assert.equal(await isDirty(window), false);
+    await app.close();
+  },
+
   async "a long note keeps its place"() {
     const blocks = Array.from({ length: 400 }, (_, n) => ({
       id: `b${n}`,
@@ -691,8 +824,9 @@ const tests = {
     });
     await writeFile(fileIn("newer.kkn"), newer);
     const { app, window } = await launch("newer.kkn");
-    const frame = await editorFrame(window, textBlock);
-    await frame.locator(textBlock).click();
+    const frame = await editorFrame(window, ".page.view");
+    assert.equal(await frame.locator(".switch").getByText("Edit").isDisabled(), true);
+    await frame.getByText("old kind").click();
     await window.keyboard.type("change");
     await window.keyboard.press("Control+s");
     await window.waitForTimeout(800);

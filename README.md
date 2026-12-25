@@ -32,6 +32,8 @@ Any file ending in `.kkn` opens in this editor. So do `.devnote` files, from bef
 
 ![The diagram editor](images/diagram.png)
 
+**View and Edit.** Notes open in Edit. Press **View** at the top right to read: text and markdown show formatted, diagrams show as pictures, and nothing can be changed by accident. Click a diagram to see it larger, and press Escape to go back. The command **Kurukkan Notes: Switch Between View and Edit** does the same as the buttons, and you can give it a keyboard shortcut in VS Code.
+
 **Everything else.** Move blocks up and down or delete them with the buttons that show when you point at a block. Undo, redo, save and auto save work as in any other VS Code editor. Long notes stay quick, because only the part near the window is drawn.
 
 ## Your notes stay yours

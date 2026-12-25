@@ -11,6 +11,7 @@ import { DiagramBlock } from "./DiagramBlock";
 import { MarkdownBlock } from "./MarkdownBlock";
 import { watchNear } from "./near";
 import { TextBlock } from "./TextBlock";
+import { ViewText } from "./ViewText";
 
 export type Kind = "text" | "markdown" | "diagram";
 
@@ -30,7 +31,7 @@ export type Actions = {
 
 type Props = {
   block: Block;
-  readOnly: boolean;
+  isView: boolean;
   isNew: boolean;
   isEditing: boolean;
   isFirst: boolean;
@@ -41,7 +42,7 @@ type Props = {
 
 /** One block with its buttons. Far from the window it is only an empty space of the same height. */
 export const BlockView = memo(function BlockView(props: Props) {
-  const { block, readOnly, isNew, isEditing, isFirst, isLast, actions } = props;
+  const { block, isView, isNew, isEditing, isFirst, isLast, actions } = props;
   const slot = useRef<HTMLDivElement>(null);
   const height = useRef<number>(undefined);
   const [isNear, setNear] = useState(isNew);
@@ -79,7 +80,7 @@ export const BlockView = memo(function BlockView(props: Props) {
         }}
       >
         <Body {...props} takesFocus={takesFocus.current} />
-        {!readOnly && (
+        {!isView && (
           <div className="tools">
             <button
               type="button"
@@ -110,19 +111,20 @@ export const BlockView = memo(function BlockView(props: Props) {
           </div>
         )}
       </section>
-      {!readOnly && !isLast && <AddBlock onAdd={(kind) => actions.add(kind, id)} />}
+      {!isView && !isLast && <AddBlock onAdd={(kind) => actions.add(kind, id)} />}
     </div>
   );
 });
 
-function Body({ block, readOnly, isEditing, actions, takesFocus }: Props & { takesFocus: boolean }) {
+function Body({ block, isView, isEditing, actions, takesFocus }: Props & { takesFocus: boolean }) {
   if (isValidBlock(block)) {
     const { id } = block;
     if (block.type === "text") {
+      const { content } = block as TextBlockData;
+      if (isView) return <ViewText content={content} />;
       return (
         <TextBlock
-          content={(block as TextBlockData).content}
-          readOnly={readOnly}
+          content={content}
           autoFocus={takesFocus}
           onChange={(content) => actions.type(id, { type: "setContent", id, content })}
         />
@@ -132,7 +134,7 @@ function Body({ block, readOnly, isEditing, actions, takesFocus }: Props & { tak
       return (
         <MarkdownBlock
           content={(block as MarkdownBlockData).content}
-          readOnly={readOnly}
+          isView={isView}
           editing={isEditing}
           onEdit={() => actions.edit(id)}
           onDone={() => actions.stopEditing(id)}
@@ -145,7 +147,7 @@ function Body({ block, readOnly, isEditing, actions, takesFocus }: Props & { tak
       return (
         <DiagramBlock
           block={diagram}
-          readOnly={readOnly}
+          isView={isView}
           onOpen={() => actions.openDiagram(id, diagram.data)}
           onCaption={(caption) => actions.type(`${id} caption`, { type: "setCaption", id, caption })}
         />

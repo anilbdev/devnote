@@ -3,7 +3,6 @@ import { minimalEdit } from "../src/format";
 
 type Props = {
   content: string[];
-  readOnly: boolean;
   /** Called when the user is finished: on Escape, or after filling an empty block by pasting. */
   onDone(): void;
   onChange(content: string[]): void;
@@ -11,7 +10,7 @@ type Props = {
 
 /** The source of a markdown block. */
 export function SourceText(props: Props) {
-  const { content, readOnly, onDone, onChange } = props;
+  const { content, onDone, onChange } = props;
   const value = content.join("\n");
   const area = useRef<HTMLTextAreaElement>(null);
   /** What the text area held after the last key press. */
@@ -41,7 +40,6 @@ export function SourceText(props: Props) {
       spellCheck={false}
       rows={1}
       value={value}
-      readOnly={readOnly}
       onKeyDown={(event) => {
         if (event.key === "Escape") onDone();
       }}

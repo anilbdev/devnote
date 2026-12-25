@@ -4,7 +4,7 @@ import { SourceText } from "./SourceText";
 
 type Props = {
   content: string[];
-  readOnly: boolean;
+  isView: boolean;
   editing: boolean;
   onEdit(): void;
   onDone(): void;
@@ -12,7 +12,7 @@ type Props = {
 };
 
 /** Shows markdown rendered. A click shows its source for editing. */
-export function MarkdownBlock({ content, readOnly, editing, onEdit, onDone, onChange }: Props) {
+export function MarkdownBlock({ content, isView, editing, onEdit, onDone, onChange }: Props) {
   const source = content.join("\n");
   const html = useMemo(() => (editing ? "" : renderMarkdown(source)), [editing, source]);
 
@@ -24,12 +24,12 @@ export function MarkdownBlock({ content, readOnly, editing, onEdit, onDone, onCh
             Preview
           </button>
         </div>
-        <SourceText content={content} readOnly={readOnly} onDone={onDone} onChange={onChange} />
+        <SourceText content={content} onDone={onDone} onChange={onChange} />
       </>
     );
   }
 
-  const canEdit = !readOnly;
+  const canEdit = !isView;
   return (
     <div
       className={canEdit ? "markdown editable" : "markdown"}

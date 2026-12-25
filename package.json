@@ -2,7 +2,7 @@
   "name": "kurukkan-notes",
   "displayName": "Kurukkan Notes",
   "description": "Notes for developers: text, markdown and Excalidraw diagrams together in one .kkn file.",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "publisher": "anilbdev",
   "license": "MIT",
   "icon": "images/icon.png",
@@ -64,8 +64,21 @@
         "command": "kurukkanNotes.newNote",
         "title": "New Note",
         "category": "Kurukkan Notes"
+      },
+      {
+        "command": "kurukkanNotes.toggleView",
+        "title": "Switch Between View and Edit",
+        "category": "Kurukkan Notes"
       }
-    ]
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "kurukkanNotes.toggleView",
+          "when": "activeCustomEditorId == kurukkanNotes.editor"
+        }
+      ]
+    }
   },
   "scripts": {
     "vscode:prepublish": "npm run build",

@@ -29,16 +29,18 @@ The JSON text document is the only source of truth. VS Code handles saving, undo
 | `webview/BlockView.tsx`, `near.ts` | One block. Far from the window it is an empty space of the same height |
 | `webview/scrollPlace.ts` | Keeps the page still while guessed heights become real |
 | `webview/TextBlock.tsx`, `richText.ts` | Text blocks, using ProseMirror with one flat list of lines |
+| `webview/ModeSwitch.tsx`, `ViewText.tsx` | The View and Edit switch, and text blocks in View, which have no editor behind them |
 | `webview/MarkdownBlock.tsx`, `renderMarkdown.ts` | Markdown blocks |
-| `webview/DiagramBlock.tsx`, `drawPreview.ts` | The diagram preview |
+| `webview/DiagramBlock.tsx`, `drawPreview.ts` | The diagram preview, and the larger picture in View. Drawn pictures are kept by their `data` object |
 | `webview/DiagramEditor.tsx`, `shrinkImage.ts` | The Excalidraw editor, and pasted pictures to WebP |
 | `esbuild.mjs`, `scripts/notices.mjs` | The build, bundled fonts and licence notices |
 
 ## Easy to get wrong
 
 - The project was first called Devnote. The repository still has that name, and files ending in `.devnote` or with the type `devnote` must keep working.
+- View must never change a note. The mode is kept in the page state (`vscode.setState`), not in the file, and `isView` is also true for notes from a newer version.
 - `BlockView` is memoised. Passing it a new object or function on each render makes every key press redraw every block. Put new actions in the `actions` object in `App.tsx`, which is made once.
-- Blocks unmount when scrolled away. State kept only inside a block is lost.
+- Blocks unmount when scrolled away. State kept only inside a block is lost. Copying a long selection in View first draws the blocks it covers (`drawSelected`).
 - `IntersectionObserver` needs `root: document`, because the page is in a frame and `rootMargin` is ignored otherwise.
 - VS Code also receives the page's key presses. A shortcut handled in the page must be stopped there, as `onKey` in `App.tsx` does.
 - Excalidraw tidies a drawing when it opens. Only changes after user input may count, or opening a diagram would mark the note as changed.

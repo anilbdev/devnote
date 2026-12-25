@@ -2,6 +2,19 @@
 
 What changed in each version, newest first. The layout follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers follow [Semantic Versioning](https://semver.org).
 
+## [0.8.0] - 2026-12-25
+
+### Added
+
+- View mode, for reading. The switch at the top right shows the note with text and markdown formatted and diagrams as pictures, and nothing can be changed. Notes still open in Edit.
+- In View, a click on a diagram shows it larger. Escape or another click closes it.
+- The command **Kurukkan Notes: Switch Between View and Edit**, which you can give a keyboard shortcut.
+
+### Changed
+
+- Notes from a newer version of the format open in View, and Edit is turned off for them.
+- A diagram that was already drawn shows at once when you scroll back to it.
+
 ## [0.7.0] - 2026-12-25
 
 The first version for the VS Code Marketplace.

@@ -1,22 +1,29 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { Block, DiagramBlock, Note } from "../src/format";
 import { keepUnchanged } from "../src/keepUnchanged";
 import type { FromPage, ToPage } from "../src/messages";
 import { applyOperation, type Operation, type Scene } from "../src/operations";
 import { type Actions, AddBlock, BlockView } from "./BlockView";
+import { ModeSwitch } from "./ModeSwitch";
+import { drawSelected } from "./near";
 import { Outbox } from "./outbox";
-import { currentPlace, type ScrollPlace, scrollToPlace } from "./scrollPlace";
+import { currentPlace, keepPlace, type ScrollPlace, scrollToPlace } from "./scrollPlace";
 
 // Loaded only when a diagram is opened, so that notes open quickly.
 const DiagramEditor = lazy(() => import("./DiagramEditor"));
 
+/** Kept while the tab is open, also when VS Code reloads the page after a change of tab. */
+type PageState = { place?: ScrollPlace; isView?: boolean };
+
 declare function acquireVsCodeApi(): {
   postMessage(message: FromPage): void;
-  getState(): { place?: ScrollPlace } | undefined;
-  setState(state: { place?: ScrollPlace }): void;
+  getState(): PageState | undefined;
+  setState(state: PageState): void;
 };
 
 const vscode = acquireVsCodeApi();
+const remember = (state: PageState) => vscode.setState({ ...vscode.getState(), ...state });
 const outbox = new Outbox((operations) => vscode.postMessage({ type: "edit", operations }));
 
 type Shown = {
@@ -33,6 +40,7 @@ export function App() {
   const [newBlock, setNewBlock] = useState<string>();
   /** The markdown block whose source is showing. */
   const [editing, setEditing] = useState<string>();
+  const [wantsView, setWantsView] = useState(() => vscode.getState()?.isView ?? false);
   const drawing = useRef(false);
   const pointerDown = useRef(false);
   const page = useRef<HTMLElement>(null);
@@ -80,11 +88,34 @@ export function App() {
   });
   const { perform, type } = actions;
 
+  // Notes from a newer version can only be read.
+  const isView = wantsView || shown?.readOnly === true;
+  const viewing = useRef(isView);
+  viewing.current = isView;
+
+  const showMode = (next: boolean) => {
+    // The switch is not there while drawing.
+    if (drawing.current || next === viewing.current) return;
+    outbox.sendPending();
+    remember({ isView: next });
+    const change = () =>
+      flushSync(() => {
+        setWantsView(next);
+        setEditing(undefined);
+        setNewBlock(undefined);
+      });
+    // Blocks have other heights in the other mode.
+    if (window.scrollY === 0) change();
+    else keepPlace(change);
+  };
+
   useEffect(() => {
     const onMessage = ({ data }: MessageEvent<ToPage>) => {
       if (data.type === "flush") {
         const operations = outbox.take();
         vscode.postMessage({ type: "flushed", request: data.request, operations });
+      } else if (data.type === "toggleView") {
+        showMode(!viewing.current);
       } else {
         outbox.clear();
         const { doc, readOnly } = data;
@@ -114,22 +145,28 @@ export function App() {
       }
       event.stopPropagation();
       event.preventDefault();
+      if (viewing.current) return;
       vscode.postMessage({ type: key === "y" || event.shiftKey ? "redo" : "undo" });
     };
     const onLeave = () => outbox.sendPending();
     const onScroll = () => {
-      if (!drawing.current && page.current) vscode.setState({ place: currentPlace(page.current) });
+      if (!drawing.current && page.current) remember({ place: currentPlace(page.current) });
+    };
+    const onCopy = () => {
+      if (viewing.current) drawSelected();
     };
     window.addEventListener("message", onMessage);
     document.addEventListener("keydown", onKey);
     window.addEventListener("blur", onLeave);
     window.addEventListener("scrollend", onScroll);
+    document.addEventListener("copy", onCopy);
     vscode.postMessage({ type: "ready" });
     return () => {
       window.removeEventListener("message", onMessage);
       document.removeEventListener("keydown", onKey);
       window.removeEventListener("blur", onLeave);
       window.removeEventListener("scrollend", onScroll);
+      document.removeEventListener("copy", onCopy);
     };
   }, []);
 
@@ -153,7 +190,7 @@ export function App() {
   // Pasting outside a text field adds the whole text as one markdown block.
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => {
-      if (!shown || shown.readOnly || drawing.current) return;
+      if (!shown || isView || drawing.current) return;
       if ((event.target as Element).closest?.("textarea, input, [contenteditable=true]")) return;
       const text = event.clipboardData?.getData("text/plain") ?? "";
       if (text.trim() === "") return;
@@ -172,7 +209,7 @@ export function App() {
   }, [newBlock]);
 
   const diagram = shown?.doc.blocks.find(
-    (block): block is DiagramBlock => openDiagram !== undefined && block.id === openDiagram.id,
+    (block): block is DiagramBlock => !shown.readOnly && block.id === openDiagram?.id,
   );
   drawing.current = diagram !== undefined;
 
@@ -185,6 +222,7 @@ export function App() {
 
   if (!shown) return null;
   const { doc, readOnly, revision } = shown;
+  const title = typeof doc.title === "string" ? doc.title : "";
 
   if (openDiagram && diagram) {
     const { id, before, isNew } = openDiagram;
@@ -203,27 +241,18 @@ export function App() {
     return (
       <div className="drawing">
         <header>
-          {readOnly ? (
-            <button type="button" className="primary" onClick={done}>
-              Back to note
-            </button>
-          ) : (
-            <>
-              <button type="button" className="primary" onClick={done}>
-                Done
-              </button>
-              <button type="button" onClick={cancel}>
-                Cancel
-              </button>
-            </>
-          )}
+          <button type="button" className="primary" onClick={done}>
+            Done
+          </button>
+          <button type="button" onClick={cancel}>
+            Cancel
+          </button>
         </header>
         <main>
           <Suspense fallback={<p>Loading…</p>}>
             <DiagramEditor
               key={revision}
               scene={diagram.data}
-              readOnly={readOnly}
               onChange={(take) =>
                 outbox.queue(diagram.id, () => {
                   const scene = take();
@@ -242,27 +271,31 @@ export function App() {
   }
 
   return (
-    <main className="page" ref={page}>
+    <main className={isView ? "page view" : "page"} ref={page}>
+      <ModeSwitch isView={isView} canEdit={!readOnly} onChange={showMode} />
       {readOnly && (
         <p className="notice">
           This note was made with a newer version of Kurukkan Notes, so you can read it but not change it.
         </p>
       )}
-      <input
-        className="title"
-        aria-label="Title"
-        placeholder="Untitled"
-        value={typeof doc.title === "string" ? doc.title : ""}
-        readOnly={readOnly}
-        onChange={(event) => type("title", { type: "setTitle", title: event.target.value })}
-      />
-      {!readOnly && doc.blocks.length > 0 && <AddBlock onAdd={(kind) => actions.add(kind, null)} />}
+      {isView ? (
+        title && <h1 className="title">{title}</h1>
+      ) : (
+        <input
+          className="title"
+          aria-label="Title"
+          placeholder="Untitled"
+          value={title}
+          onChange={(event) => type("title", { type: "setTitle", title: event.target.value })}
+        />
+      )}
+      {!isView && doc.blocks.length > 0 && <AddBlock onAdd={(kind) => actions.add(kind, null)} />}
       {doc.blocks.map((block, index) => (
         <BlockView
           // Blocks in newer files may have no id.
           key={block?.id ?? index}
           block={block}
-          readOnly={readOnly}
+          isView={isView}
           isNew={block?.id !== undefined && block.id === newBlock}
           isEditing={block?.id !== undefined && block.id === editing}
           isFirst={index === 0}
@@ -270,7 +303,7 @@ export function App() {
           actions={actions}
         />
       ))}
-      {!readOnly && (
+      {!isView && (
         <AddBlock always onAdd={(kind) => actions.add(kind, doc.blocks.at(-1)?.id ?? null)} />
       )}
     </main>

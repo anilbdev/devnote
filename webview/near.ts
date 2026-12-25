@@ -28,3 +28,14 @@ export function watchNear(element: Element, onChange: (near: boolean) => void) {
     observer?.unobserve(element);
   };
 }
+
+/** Draws every block the selection touches, so that copying a long selection misses nothing. */
+export function drawSelected() {
+  const selection = getSelection();
+  if (!selection || selection.isCollapsed) return;
+  flushSync(() => {
+    for (const [element, onChange] of watched) {
+      if (selection.containsNode(element, true)) onChange(true);
+    }
+  });
+}
