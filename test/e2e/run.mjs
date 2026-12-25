@@ -224,14 +224,15 @@ const tests = {
 
     // Click to edit, then click a button further down: it must still get the click.
     await markdown.click({ position: { x: 200, y: 30 } });
-    const source = frame.getByLabel("Markdown source");
+    const source = frame.getByLabel("Markdown text");
     await source.waitFor();
+    await window.waitForTimeout(1000);
     await window.keyboard.press("Control+Home");
     await window.keyboard.type("Edited. ");
     await frame.locator(".add.always").getByText("+ Text").click();
     await until(async () => (await source.count()) === 0, "source closes");
     await until(async () => (await frame.getByLabel("Text block").count()) === 1, "click got through");
-    assert.match(await markdown.innerText(), /^Edited\. /);
+    assert.match(await markdown.innerText(), /^Edited\. Why/);
 
     // Pasting while typing in a text block stays in that block.
     await app.evaluate(({ clipboard }) => clipboard.writeText("a **b**"));
@@ -240,7 +241,7 @@ const tests = {
     ({ blocks } = await readNote("paste.kkn"));
     assert.deepEqual(blocks.map((block) => block.type), ["markdown", "text"]);
     assert.deepEqual(blocks[1].content, ["a **b**"]);
-    assert.match(blocks[0].content[0], /^Edited\. /);
+    assert.equal(blocks[0].content[0], "## Edited. Why the token refresh fails");
 
     // The move button works while the source is open, and Escape closes it.
     await markdown.click({ position: { x: 200, y: 30 } });
@@ -263,7 +264,7 @@ const tests = {
     await keyboard.type("1. one\ntwo\n\n- dot\n");
     await keyboard.press("Tab");
     await keyboard.type("inner\n\n\nplain ");
-    for (const [key, word] of [["Control+b", "bold"], ["Control+i", "italic"], ["Control+Shift+X", "struck"]]) {
+    for (const [key, word] of [["Control+b", "bold"], ["Control+i", "italic"], ["Control+Alt+x", "struck"]]) {
       await keyboard.press(key);
       await keyboard.type(word);
       await keyboard.press(key);
@@ -289,7 +290,11 @@ const tests = {
     ]);
     assert.equal(note.version, 2);
     assert.equal(await sideBar(), before, "the shortcuts did not reach VS Code");
+    await keyboard.press("Control+Shift+X");
+    await frame.locator(".bar").getByLabel("Bold", { exact: true }).waitFor();
     await window.screenshot({ path: path.join(shots, "rich.png") });
+    await keyboard.press("Control+Shift+X");
+    assert.equal(await frame.locator(".bar").count(), 0);
 
     // Undo through the file, then redo, gives the same text.
     await window.waitForTimeout(400);
@@ -316,7 +321,7 @@ const tests = {
     await writeFile(fileIn("cell.kkn"), "");
     const { app, window } = await launch("cell.kkn");
     const frame = await editorFrame(window, "input.title");
-    const source = frame.getByLabel("Markdown source");
+    const source = frame.getByLabel("Markdown text");
     await app.evaluate(({ clipboard }) => clipboard.writeText("## Title\n\n- a"));
     await frame.getByText("+ Markdown").click();
     await source.waitFor();
@@ -325,9 +330,10 @@ const tests = {
     assert.equal(await source.count(), 0);
 
     await frame.locator(".markdown").click();
-    await window.keyboard.press("Control+End");
+    await window.waitForTimeout(1000);
+    await window.keyboard.press("End");
     await window.keyboard.type("bc");
-    await frame.getByText("Preview").click();
+    await frame.getByText("Done").click();
     await until(async () => (await frame.locator(".markdown li").innerText()) === "abc", "preview button");
     await save(window);
     assert.deepEqual((await readNote("cell.kkn")).blocks[0].content, ["## Title", "", "- abc"]);
@@ -342,7 +348,7 @@ const tests = {
     await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), code);
     await frame.getByText("+ Text").click();
     await frame.getByText("+ Markdown").last().click();
-    await frame.getByLabel("Markdown source").waitFor();
+    await frame.getByLabel("Markdown text").waitFor();
     await window.keyboard.press("Control+v");
     const box = frame.locator(".markdown pre");
     await box.waitFor();
@@ -352,6 +358,171 @@ const tests = {
     assert.deepEqual([shown.x, shown.width], [text.x, text.width], "same edges as a text block");
     await save(window);
     assert.deepEqual((await readNote("code.kkn")).blocks[1].content, code.split("\n"), "the note keeps what was pasted");
+    await app.close();
+  },
+
+  async "type, draw a table and format markdown without seeing markdown"() {
+    await writeFile(fileIn("teams.kkn"), "");
+    const { app, window, problems } = await launch("teams.kkn");
+    const frame = await editorFrame(window, "input.title");
+    const { keyboard } = window;
+    const page = frame.getByLabel("Markdown text");
+    const press = async (...keys) => {
+      for (const key of keys) await keyboard.press(key);
+    };
+    const button = (name) => frame.locator(".bar").getByLabel(name, { exact: true });
+    const source = async () => {
+      await save(window);
+      return (await readNote("teams.kkn")).blocks[0].content.join("\n");
+    };
+    const sideBar = () => window.locator(".part.sidebar").isVisible();
+    const before = await sideBar();
+
+    await frame.getByText("+ Markdown").click();
+    await page.waitFor();
+    await keyboard.type("## Plan\nThis is **bold** and `code`.\n");
+    assert.equal(await button("Bold").count(), 0, "the toolbar is hidden at first");
+    await press("Control+Shift+X");
+    await button("Bold").waitFor();
+    await button("Italic").click();
+    await keyboard.type("slanted");
+    await press("Control+i", "Control+Alt+x");
+    await keyboard.type("gone");
+    await press("Control+Alt+x", "Enter");
+    await button("Bullet list").click();
+    await keyboard.type("one\ntwo");
+    await press("Enter", "Tab");
+    await keyboard.type("inner");
+    await press("Enter", "Enter", "Enter");
+    assert.equal(await frame.locator(".markdown h2").innerText(), "Plan");
+    assert.equal(await frame.locator(".markdown strong").innerText(), "bold");
+    assert.equal(await frame.locator(".markdown li li").innerText(), "inner");
+
+    // Draw a table by picking its size, then fill it in.
+    await frame.getByText("+ Table").click();
+    await frame.locator('[data-size="2x3"]').hover();
+    await window.screenshot({ path: path.join(shots, "table-size.png") });
+    await frame.locator('[data-size="2x3"]').click();
+    assert.equal(await frame.locator(".markdown th").count(), 3);
+    for (const text of ["Name", "Use", "Cost", "Disk", "a|b"]) {
+      await keyboard.type(text);
+      await press("Tab");
+    }
+    await press("Control+b");
+    await keyboard.type("low");
+    await press("Tab"); // Past the last cell, which adds a row.
+    await keyboard.type("Net");
+    await button("Add a column to the right").click();
+    await frame.locator(".markdown th").nth(1).click();
+    await keyboard.type("New");
+    await window.waitForTimeout(300);
+    await window.screenshot({ path: path.join(shots, "table.png") });
+    assert.equal(
+      await source(),
+      [
+        "## Plan", "", "This is **bold** and `code`.", "", "*slanted*~~gone~~", "",
+        "- one", "- two", "  - inner", "",
+        "| Name | New | Use | Cost |", "| --- | --- | --- | --- |",
+        "| Disk |  | a\\|b | **low** |", "| Net |  |  |  |",
+      ].join("\n"),
+    );
+    await frame.locator(".markdown th").nth(1).click();
+    await button("Delete the column").click();
+    await frame.locator(".markdown tr").last().locator("td").first().click();
+    await button("Delete the row").click();
+
+    // A list pasted into a cell stays in the cell, and undo brings back what was there.
+    await app.evaluate(({ clipboard }) => clipboard.writeText("x\ny"));
+    await frame.locator(".markdown td").first().click();
+    await press("End", "Control+v");
+    await until(async () => (await frame.locator(".markdown td").first().innerText()) === "Diskx y", "paste in a cell");
+    await window.waitForTimeout(400);
+    await press("Control+z");
+    await until(async () => (await frame.locator(".markdown td").first().innerText()) === "Disk", "undo in a cell");
+
+    // A code snippet with a language, below the table.
+    await frame.locator(".ProseMirror > p").last().click();
+    await button("Code snippet").click();
+    await frame.getByLabel("Language").selectOption("python");
+    await keyboard.type("def a():\n  return 1");
+    await until(async () => (await frame.locator(".markdown pre .hljs-keyword").count()) === 2, "coloured");
+    await press("Control+b"); // Means nothing in code, so neither the page nor VS Code acts.
+    await button("Code snippet").click();
+    assert.equal(await frame.locator(".ProseMirror > p br:not(.ProseMirror-trailingBreak)").count(), 1, "code became text, with its lines");
+    await button("Code snippet").click();
+    await frame.getByLabel("Language").selectOption("python");
+    assert.match(await source(), /\| Disk \| a\\\|b \| \*\*low\*\* \|\n\n```python\ndef a\(\):\n {2}return 1\n```$/);
+
+    // The source can still be seen and changed.
+    await frame.locator(".bar").getByText("Source").click();
+    const area = frame.getByLabel("Markdown source");
+    await area.waitFor();
+    await press("Control+Home");
+    await keyboard.type("# Top\n\n");
+    await frame.locator(".bar").getByText("Source").click();
+    await page.waitFor();
+    assert.equal(await frame.locator(".markdown h1").innerText(), "Top");
+    await press("Escape");
+    await until(async () => (await page.count()) === 0, "Escape finishes");
+    assert.equal(await frame.locator(".markdown th").count(), 3);
+    assert.equal(await sideBar(), before, "the shortcuts did not reach VS Code");
+    assert.deepEqual(problems, []);
+    await app.close();
+  },
+
+  async "editing one part of an answer leaves the rest as it was"() {
+    const answer = (await readFile(path.join(root, "test/e2e/ai-answer.md"), "utf8")).trimEnd();
+    const note = { type: "kurukkan-notes", version: 1, blocks: [{ id: "a", type: "markdown", content: answer.split("\n") }] };
+    await writeFile(fileIn("answer.kkn"), JSON.stringify(note, null, 2));
+    const { app, window, problems } = await launch("answer.kkn");
+    const frame = await editorFrame(window, ".markdown");
+    const page = frame.getByLabel("Markdown text");
+    const place = () => frame.locator(".markdown pre").first().boundingBox();
+    const before = await place();
+    await frame.locator(".markdown td", { hasText: "Simple" }).click();
+    await page.waitFor();
+    const after = await place();
+    assert.ok(Math.abs(before.y - after.y) < 2 && before.x === after.x, `nothing moves: ${before.y}, ${after.y}`);
+    await window.waitForTimeout(600);
+    assert.equal(await isDirty(window), false, "starting to edit changes nothing");
+    await window.keyboard.press("End");
+    await window.keyboard.type(" idea"); // In the cell that was clicked.
+    await window.screenshot({ path: path.join(shots, "formatted.png") });
+    await save(window);
+    const expected = answer.replace("| Timer | Simple |", "| Timer | Simple idea |");
+    const saved = async () => (await readNote("answer.kkn")).blocks[0].content.join("\n");
+    await until(async () => (await saved()) !== answer, "saved the edit");
+    assert.equal(await saved(), expected);
+    await window.screenshot({ path: path.join(shots, "formatted.png") });
+
+    await window.waitForTimeout(400);
+    await window.keyboard.press("Control+z");
+    await until(async () => !/idea/.test(await page.innerText()), "undo");
+    await save(window);
+    await until(async () => (await saved()) !== expected, "saved the undo");
+    assert.equal(await saved(), answer);
+    assert.deepEqual(problems, [], "nothing tried to load");
+    await app.close();
+  },
+
+  async "a table from a web page or Teams stays a table"() {
+    await writeFile(fileIn("html.kkn"), "");
+    const { app, window } = await launch("html.kkn");
+    const frame = await editorFrame(window, "input.title");
+    await app.evaluate(({ clipboard }) =>
+      clipboard.write({
+        text: "A\tB\n1\t2",
+        html: "<p>See <b>this</b></p><table><tr><td colspan=2>A</td></tr><tr><td><p>1</p></td><td>2</td></tr></table>",
+      }),
+    );
+    await frame.getByText("+ Markdown").click();
+    await frame.getByLabel("Markdown text").waitFor();
+    await window.keyboard.press("Control+v");
+    await until(async () => (await frame.locator(".markdown th").count()) === 2, "table");
+    await save(window);
+    assert.deepEqual((await readNote("html.kkn")).blocks[0].content, [
+      "See **this**", "", "| A |  |", "| --- | --- |", "| 1 | 2 |",
+    ]);
     await app.close();
   },
 

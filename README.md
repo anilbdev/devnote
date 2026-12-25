@@ -24,9 +24,14 @@ Any file ending in `.kkn` opens in this editor. So do `.devnote` files, from bef
 | --- | --- | --- |
 | Bold | `Ctrl+B` | `Cmd+B` |
 | Italic | `Ctrl+I` | `Cmd+I` |
-| Strikethrough | `Ctrl+Shift+X` | `Cmd+Shift+X` |
+| Strikethrough | `Ctrl+Alt+X` | `Cmd+Option+X` |
+| Show or hide the toolbar | `Ctrl+Shift+X` | `Cmd+Shift+X` |
 
-**Markdown.** Paste a whole answer and it shows rendered, with tables and highlighted code. Code gets its colours even when it has no language name or no ``` around it, as long as it is clearly code. Click it to edit the source, and press Escape or **Preview** to see it rendered again. Pasting on the page, outside any block, adds the text as a new markdown block.
+**Markdown.** Paste a whole answer and it shows rendered, with tables and highlighted code. Code gets its colours even when it has no language name or no ``` around it, as long as it is clearly code. Click it to type in it the way it looks, and press Escape or **Done** when you are finished. **Source** shows the markdown itself. Pasting on the page, outside any block, adds the text as a new markdown block.
+
+**Tables.** In a markdown block, press **+ Table** and pick the size. Tab goes to the next cell and adds a row at the end, Enter goes down, and buttons add or delete rows and columns. A cell holds one line of text, because the table is saved as markdown.
+
+![Filling in a table, with the toolbar above it](images/table.png)
 
 **Diagrams.** Click a diagram to open the full Excalidraw editor, then **Done** to go back to the page. You can paste screenshots into a diagram too.
 

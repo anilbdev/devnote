@@ -8,6 +8,7 @@ import { keymap } from "prosemirror-keymap";
 import { type Mark, type Node, Schema, type Slice } from "prosemirror-model";
 import { type Command, type EditorState, Plugin, type Transaction } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
+import { type ButtonGroup, hasMark } from "./buttons";
 import { type FormattedLine, type Line, MAX_INDENT, type Run } from "../src/text";
 
 type Attrs = { list: "bullet" | "ordered" | null; indent: number; start: number };
@@ -207,7 +208,8 @@ const toggle = (mark: (typeof MARKS)[number]) =>
 const keys = keymap({
   "Mod-b": toggle("bold"),
   "Mod-i": toggle("italic"),
-  "Mod-Shift-x": toggle("strike"),
+  // As in Microsoft Teams.
+  "Mod-Alt-x": toggle("strike"),
   Enter: newLine,
   "Shift-Enter": newLine,
   Tab: indentBy(1),
@@ -215,6 +217,34 @@ const keys = keymap({
   // Straight after "1. " became a list, Backspace brings back what was typed.
   Backspace: chainCommands(undoInputRule, leaveList),
 });
+
+const setList =
+  (list: "bullet" | "ordered"): Command =>
+  (state, dispatch) => {
+    const isOn = isList(list)(state);
+    const { tr } = state;
+    state.doc.nodesBetween(state.selection.from, state.selection.to, (node, position) => {
+      if (node.type === line) {
+        tr.setNodeMarkup(position, undefined, isOn ? PLAIN : { ...attrsOf(node), list, start: 1 });
+      }
+    });
+    dispatch?.(tr);
+    return true;
+  };
+
+const isList = (list: Attrs["list"]) => (state: EditorState) => attrsOf(state.selection.$from.parent).list === list;
+
+export const textButtons: ButtonGroup[] = [
+  [
+    { icon: "B", title: "Bold", keys: "Mod-B", look: "bold", run: toggle("bold"), isOn: hasMark("bold") },
+    { icon: "I", title: "Italic", keys: "Mod-I", look: "italic", run: toggle("italic"), isOn: hasMark("italic") },
+    { icon: "S", title: "Strikethrough", keys: "Mod-Alt-X", look: "strike", run: toggle("strike"), isOn: hasMark("strike") },
+  ],
+  [
+    { icon: "•", title: "Bullet list", run: setList("bullet"), isOn: isList("bullet") },
+    { icon: "1.", title: "Numbered list", run: setList("ordered"), isOn: isList("ordered") },
+  ],
+];
 
 export const plugins = [listRules, keys, keymap(baseKeymap), showNumbers];
 

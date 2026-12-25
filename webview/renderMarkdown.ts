@@ -1,12 +1,10 @@
 import MarkdownIt from "markdown-it";
 import { highlight, isBareCode } from "./highlight";
 
-const markdown = new MarkdownIt({
-  // HTML in a note is shown as text, so nothing in it can run.
-  html: false,
-  linkify: true,
-  highlight,
-});
+/** HTML in a note is shown as text, so nothing in it can run. */
+export const MARKDOWN_OPTIONS = { html: false, linkify: true };
+
+const markdown = new MarkdownIt({ ...MARKDOWN_OPTIONS, highlight });
 
 // Notes load nothing from the internet, so an image on a website becomes a link to it.
 const showImage = markdown.renderer.rules.image!;
@@ -28,7 +26,7 @@ export function renderMarkdown(source: string): string {
  * AI answers are sometimes one big code block marked as markdown. Showing that as code
  * would show the markdown syntax, so the text inside is rendered instead.
  */
-function unwrap(source: string): string {
+export function unwrap(source: string): string {
   const [whole, ...others] = markdown.parse(source, {});
   const isWrapped = whole?.type === "fence" && others.length === 0;
   return isWrapped && /^(markdown|md)$/i.test(whole.info.trim()) ? whole.content : source;

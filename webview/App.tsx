@@ -2,28 +2,18 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { Block, DiagramBlock, Note } from "../src/format";
 import { keepUnchanged } from "../src/keepUnchanged";
-import type { FromPage, ToPage } from "../src/messages";
+import type { ToPage } from "../src/messages";
 import { applyOperation, type Operation, type Scene } from "../src/operations";
 import { type Actions, AddBlock, BlockView } from "./BlockView";
 import { ModeSwitch } from "./ModeSwitch";
 import { drawSelected } from "./near";
 import { Outbox } from "./outbox";
-import { currentPlace, keepPlace, type ScrollPlace, scrollToPlace } from "./scrollPlace";
+import { currentPlace, keepPlace, scrollToPlace } from "./scrollPlace";
+import { pageState, remember, vscode } from "./vscode";
 
 // Loaded only when a diagram is opened, so that notes open quickly.
 const DiagramEditor = lazy(() => import("./DiagramEditor"));
 
-/** Kept while the tab is open, also when VS Code reloads the page after a change of tab. */
-type PageState = { place?: ScrollPlace; isView?: boolean };
-
-declare function acquireVsCodeApi(): {
-  postMessage(message: FromPage): void;
-  getState(): PageState | undefined;
-  setState(state: PageState): void;
-};
-
-const vscode = acquireVsCodeApi();
-const remember = (state: PageState) => vscode.setState({ ...vscode.getState(), ...state });
 const outbox = new Outbox((operations) => vscode.postMessage({ type: "edit", operations }));
 
 type Shown = {
@@ -38,9 +28,9 @@ export function App() {
   /** The diagram being drawn, with what Cancel should bring back. */
   const [openDiagram, setOpenDiagram] = useState<{ id: string; before: Scene; isNew: boolean }>();
   const [newBlock, setNewBlock] = useState<string>();
-  /** The markdown block whose source is showing. */
+  /** The markdown block being edited. */
   const [editing, setEditing] = useState<string>();
-  const [wantsView, setWantsView] = useState(() => vscode.getState()?.isView ?? false);
+  const [wantsView, setWantsView] = useState(() => pageState().isView ?? false);
   const drawing = useRef(false);
   const pointerDown = useRef(false);
   const page = useRef<HTMLElement>(null);
@@ -74,7 +64,7 @@ export function App() {
       },
       edit: setEditing,
       stopEditing,
-      // Closing a source changes the height of the page. During a click that would move
+      // Closing an editor changes the height of the page. During a click that would move
       // the thing being clicked away from the pointer, so it waits for the click to end.
       stopEditingAfterClick(id) {
         if (!pointerDown.current) stopEditing(id);
@@ -216,7 +206,7 @@ export function App() {
   const showsPage = shown !== undefined && !diagram;
   useEffect(() => {
     // Coming back from a drawing, or from another tab, which makes VS Code reload the page.
-    const place = vscode.getState()?.place;
+    const place = pageState().place;
     if (showsPage && place) scrollToPlace(page.current!, place);
   }, [showsPage]);
 

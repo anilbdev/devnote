@@ -2,6 +2,20 @@
 
 What changed in each version, newest first. The layout follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers follow [Semantic Versioning](https://semver.org).
 
+## [0.9.0] - 2026-12-25
+
+### Added
+
+- Type in markdown blocks the way they look, without seeing markdown. Bold is bold, and code keeps its colours. The note still holds markdown, and only the parts you edit are written again.
+- **+ Table** lets you pick the size of a table on a grid. Tab goes to the next cell, and buttons add or delete rows and columns.
+- A toolbar for text and markdown blocks. `Ctrl+Shift+X` (`Cmd+Shift+X` on a Mac) shows and hides it, as in Microsoft Teams.
+- Tables, lists and formatting copied from web pages, Word or Teams keep their form when pasted into a markdown block you are typing in.
+
+### Changed
+
+- Strikethrough moved from `Ctrl+Shift+X` to `Ctrl+Alt+X` (`Cmd+Option+X` on a Mac).
+- A click on a markdown block no longer shows its source. The **Source** button does.
+
 ## [0.8.1] - 2026-12-25
 
 ### Changed
