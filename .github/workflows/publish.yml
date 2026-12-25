@@ -1,0 +1,76 @@
+# Publishes the extension when a merge to main raises the version in package.json.
+# It signs in with Trusted Publishing, so there is no token to store or renew.
+# Setup is described in CONTRIBUTING.md under "Release".
+name: Publish
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      new: ${{ steps.version.outputs.new }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Is this version on the Marketplace yet?
+        id: version
+        run: |
+          version=$(jq -r .version package.json)
+          id=$(jq -r '"\(.publisher).\(.name)"' package.json)
+          # Stops here if the Marketplace gives no usable answer.
+          published=$(npx vsce show "$id" --json | jq -er '.versions[].version')
+          if grep -qxF "$version" <<< "$published"; then
+            echo "new=false" >> "$GITHUB_OUTPUT"
+            echo "$version is already published. Nothing to do." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+            echo "$version is new and will be published." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - run: npm run typecheck
+      - run: npm test
+      - if: steps.version.outputs.new == 'true'
+        run: npm run package -- --out extension.vsix
+      - if: steps.version.outputs.new == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: extension
+          path: extension.vsix
+          if-no-files-found: error
+
+  # Only this job may sign in to the Marketplace. The "marketplace" environment
+  # accepts runs from main only, so no other branch can publish.
+  publish:
+    needs: build
+    if: needs.build.outputs.new == 'true'
+    runs-on: ubuntu-latest
+    environment: marketplace
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v8
+        with:
+          name: extension
+      - run: npx vsce publish --oidc --packagePath extension.vsix

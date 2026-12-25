@@ -10,6 +10,7 @@ Kurukkan Notes is a VS Code extension that edits `.kkn` files: one JSON file hol
 - **Nothing loads from the internet, and nothing in a note runs.** The page has a strict Content Security Policy. Keep markdown-it's `html` off.
 - **The format is versioned.** Follow "Changing the format" in docs/format.md, and update that page with the code.
 - **Changes to `main` go through a pull request.** Never push to `main`, and never approve or merge a pull request. Only the owner does that.
+- **A merged version bump goes to users.** Merging a new version in `package.json` to `main` publishes it to the Marketplace. Change the version only for a release.
 
 ## How it fits together
 
