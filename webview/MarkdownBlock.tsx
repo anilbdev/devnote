@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { renderMarkdown } from "./renderMarkdown";
-import { TextBlock } from "./TextBlock";
+import { SourceText } from "./SourceText";
 
 type Props = {
   content: string[];
@@ -18,15 +18,14 @@ export function MarkdownBlock({ content, readOnly, editing, onEdit, onDone, onCh
 
   if (editing) {
     return (
-      <TextBlock
-        label="Markdown source"
-        placeholder="Type or paste markdown here"
-        content={content}
-        readOnly={readOnly}
-        autoFocus
-        onEscape={onDone}
-        onChange={onChange}
-      />
+      <>
+        <div className="mode">
+          <button type="button" onClick={onDone}>
+            Preview
+          </button>
+        </div>
+        <SourceText content={content} readOnly={readOnly} onDone={onDone} onChange={onChange} />
+      </>
     );
   }
 

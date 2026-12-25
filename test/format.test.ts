@@ -34,8 +34,8 @@ describe("reading", () => {
   });
 
   it("opens a newer version without checking its blocks", () => {
-    const result = parseDevnote(note([{ surprising: true }], { version: 2 }));
-    expect(result).toMatchObject({ status: "newer", version: 2 });
+    const result = parseDevnote(note([{ surprising: true }], { version: 99 }));
+    expect(result).toMatchObject({ status: "newer", version: 99 });
   });
 
   it.each([

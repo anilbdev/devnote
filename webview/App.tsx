@@ -73,6 +73,8 @@ export function App() {
     };
     const onKey = (event: KeyboardEvent) => {
       if (!event.ctrlKey && !event.metaKey) return;
+      // Shortcuts such as undo and close tab must not run ahead of the last typing.
+      outbox.sendPending();
       const key = event.key.toLowerCase();
       const isUndo = key === "z" || key === "y";
       // VS Code acts on every key that gets past this page. Excalidraw has its own undo
@@ -81,14 +83,14 @@ export function App() {
         if (isUndo || event.defaultPrevented) event.stopPropagation();
         return;
       }
-      if (!isUndo) return;
+      if (!isUndo) {
+        // Such as bold in a text block, which would also open or close the VS Code sidebar.
+        if (event.defaultPrevented) event.stopPropagation();
+        return;
+      }
       event.stopPropagation();
       event.preventDefault();
       vscode.postMessage({ type: key === "y" || event.shiftKey ? "redo" : "undo" });
-    };
-    // Shortcuts such as undo and close tab must not run ahead of the last typing.
-    const onShortcut = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey) outbox.sendPending();
     };
     const onLeave = () => outbox.sendPending();
     const onScroll = () => {
@@ -96,14 +98,12 @@ export function App() {
     };
     window.addEventListener("message", onMessage);
     document.addEventListener("keydown", onKey);
-    document.addEventListener("keydown", onShortcut, true);
     window.addEventListener("blur", onLeave);
     window.addEventListener("scrollend", onScroll);
     vscode.postMessage({ type: "ready" });
     return () => {
       window.removeEventListener("message", onMessage);
       document.removeEventListener("keydown", onKey);
-      document.removeEventListener("keydown", onShortcut, true);
       window.removeEventListener("blur", onLeave);
       window.removeEventListener("scrollend", onScroll);
     };
@@ -138,7 +138,7 @@ export function App() {
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => {
       if (!shown || shown.readOnly || drawing.current) return;
-      if ((event.target as Element).closest?.("textarea, input")) return;
+      if ((event.target as Element).closest?.("textarea, input, [contenteditable=true]")) return;
       const text = event.clipboardData?.getData("text/plain") ?? "";
       if (text.trim() === "") return;
       event.preventDefault();
@@ -242,8 +242,6 @@ export function App() {
       if (block.type === "text") {
         return (
           <TextBlock
-            label="Text block"
-            placeholder="Type here"
             content={(block as TextBlockData).content}
             readOnly={readOnly}
             autoFocus={block.id === newBlock}

@@ -21,5 +21,15 @@ markdown.renderer.rules.image = (tokens, index, options, env, self) => {
 
 /** Returns HTML that is safe to put on the page. */
 export function renderMarkdown(source: string): string {
-  return markdown.render(source);
+  return markdown.render(unwrap(source));
+}
+
+/**
+ * AI answers are sometimes one big code block marked as markdown. Showing that as code
+ * would show the markdown syntax, so the text inside is rendered instead.
+ */
+function unwrap(source: string): string {
+  const [whole, ...others] = markdown.parse(source, {});
+  const isWrapped = whole?.type === "fence" && others.length === 0;
+  return isWrapped && /^(markdown|md)$/i.test(whole.info.trim()) ? whole.content : source;
 }

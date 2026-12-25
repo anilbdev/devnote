@@ -77,7 +77,7 @@ button:disabled {
   font-family: var(--vscode-editor-font-family);
   font-size: var(--vscode-editor-font-size);
   line-height: 1.5;
-  white-space: pre-wrap;
+  white-space: break-spaces;
   overflow-wrap: anywhere;
 }
 
@@ -87,6 +87,53 @@ button:disabled {
   border-radius: 4px;
   background: var(--vscode-textCodeBlock-background);
   color: var(--vscode-editor-foreground);
+}
+
+.text strong {
+  font-weight: 700;
+}
+
+.text[data-empty]::before {
+  content: "Type here";
+  position: absolute;
+  color: var(--vscode-input-placeholderForeground);
+  pointer-events: none;
+}
+
+.text [data-list] {
+  position: relative;
+  margin-left: calc(3.5ch + var(--indent) * 3ch);
+}
+
+.text [data-list]::before {
+  position: absolute;
+  right: 100%;
+  margin-right: 1ch;
+  white-space: nowrap;
+}
+
+.text [data-list="bullet"]::before {
+  content: "•";
+}
+
+.text [data-list="ordered"]::before {
+  content: attr(data-number) ".";
+}
+
+/* Stays in view at the top while a long source scrolls. */
+.mode {
+  position: sticky;
+  top: 6px;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  height: 0;
+  padding-right: 6px;
+}
+
+.mode button {
+  height: fit-content;
+  margin-top: 6px;
 }
 
 .card {

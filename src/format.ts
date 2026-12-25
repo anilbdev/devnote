@@ -1,11 +1,14 @@
-/** The .devnote file format, version 1. No VS Code or browser dependencies. */
+/** The .devnote file format, versions 1 and 2. No VS Code or browser dependencies. */
 
-export const FORMAT_VERSION = 1;
+import { isValidLine, type Line } from "./text";
+
+/** Version 2 added formatted lines in text blocks. */
+export const FORMAT_VERSION = 2;
 
 /** Fields this version does not know about are kept as they are. */
 type Extra = { [key: string]: unknown };
 
-export type TextBlock = Extra & { id: string; type: "text"; content: string[] };
+export type TextBlock = Extra & { id: string; type: "text"; content: Line[] };
 export type MarkdownBlock = Extra & { id: string; type: "markdown"; content: string[] };
 export type DiagramBlock = Extra & {
   id: string;
@@ -32,10 +35,11 @@ export type ParseResult =
   | { status: "invalid"; error: string };
 
 export function createDevnote(): Devnote {
-  return { type: "devnote", version: FORMAT_VERSION, blocks: [] };
+  // The lowest version that covers what is in the note, so that older apps can open it.
+  return { type: "devnote", version: 1, blocks: [] };
 }
 
-/** Whether a block follows the version 1 rules. Blocks in newer files may not. */
+/** Whether a block follows the rules of this version. Blocks in newer files may not. */
 export function isValidBlock(block: unknown): block is Block {
   return checkBlock(block, new Set()) === undefined;
 }
@@ -116,8 +120,9 @@ function checkBlock(block: unknown, ids: Set<string>): string | undefined {
 
   if (block.type === "text" || block.type === "markdown") {
     const { content } = block;
-    if (!Array.isArray(content) || !content.every((line) => typeof line === "string")) {
-      return '"content" must be a list of text lines.';
+    const isLine = block.type === "text" ? isValidLine : (line: unknown) => typeof line === "string";
+    if (!Array.isArray(content) || !content.every(isLine)) {
+      return '"content" must be a list of lines.';
     }
   }
   if (block.type === "diagram") {

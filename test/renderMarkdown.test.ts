@@ -16,6 +16,11 @@ describe("renderMarkdown", () => {
     expect(html).toContain("graph TD; A--&gt;B");
   });
 
+  it("renders an answer that is wrapped in a markdown code block", () => {
+    expect(renderMarkdown("```markdown\n# A\n```\n")).toContain("<h1>A</h1>");
+    expect(renderMarkdown("Use this:\n\n```markdown\n# A\n```")).not.toContain("<h1>");
+  });
+
   it.each([
     "<script>alert(1)</script>",
     "<img src=x onerror=alert(1)>",

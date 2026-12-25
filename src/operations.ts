@@ -3,12 +3,13 @@
  * extension applies the same one to the file.
  */
 import type { Block, Devnote } from "./format";
+import type { Line } from "./text";
 
 export type Scene = { [key: string]: unknown };
 
 export type Operation =
   | { type: "setTitle"; title: string }
-  | { type: "setContent"; id: string; content: string[] }
+  | { type: "setContent"; id: string; content: Line[] }
   | { type: "setCaption"; id: string; caption: string }
   /** Replaces all of the drawing. */
   | { type: "setDrawing"; id: string; data: Scene }
@@ -42,7 +43,14 @@ export function applyOperation(doc: Devnote, operation: Operation): Devnote {
 
   switch (operation.type) {
     case "setContent":
-      return { ...doc, blocks: blocks.with(index, { ...block, content: operation.content }) };
+      return {
+        ...doc,
+        // Formatted lines came with version 2. A note without any stays readable to version 1.
+        version: operation.content.some((line) => typeof line !== "string")
+          ? Math.max(doc.version, 2)
+          : doc.version,
+        blocks: blocks.with(index, { ...block, content: operation.content }),
+      };
     case "setDrawing":
       return { ...doc, blocks: blocks.with(index, { ...block, data: operation.data }) };
     case "setCaption": {
