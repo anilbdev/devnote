@@ -32,7 +32,10 @@ The JSON text document is the only source of truth. VS Code handles saving, undo
 | `webview/scrollPlace.ts` | Keeps the page still while guessed heights become real |
 | `webview/TextBlock.tsx`, `richText.ts` | Text blocks, using ProseMirror with one flat list of lines |
 | `webview/ModeSwitch.tsx`, `ViewText.tsx` | The View and Edit switch, and text blocks in View, which have no editor behind them |
-| `webview/MarkdownBlock.tsx`, `renderMarkdown.ts`, `highlight.ts` | Markdown blocks, code colours, and guessing the language |
+| `webview/MarkdownBlock.tsx`, `renderMarkdown.ts`, `highlight.ts` | Markdown blocks, their preview, code colours, and guessing the language |
+| `webview/markdownDoc.ts` | Markdown to a ProseMirror document and back. Parts that were not edited keep their exact source |
+| `webview/FormattedMarkdown.tsx`, `markdownEditor.ts` | Typing in formatted markdown: keys, typing shortcuts, tables, pasting |
+| `webview/Toolbar.tsx`, `buttons.ts`, `vscode.ts` | The bar above a block, and what is kept while the tab is open |
 | `webview/DiagramBlock.tsx`, `drawPreview.ts` | The diagram preview, and the larger picture in View. Drawn pictures are kept by their `data` object |
 | `webview/DiagramEditor.tsx`, `shrinkImage.ts` | The Excalidraw editor, and pasted pictures to WebP |
 | `esbuild.mjs`, `scripts/notices.mjs` | The build, bundled fonts and licence notices |
@@ -41,6 +44,8 @@ The JSON text document is the only source of truth. VS Code handles saving, undo
 
 - The project was first called Devnote. The repository still has that name, and files ending in `.devnote` or with the type `devnote` must keep working.
 - View must never change a note. The mode is kept in the page state (`vscode.setState`), not in the file, and `isView` is also true for notes from a newer version.
+- A part of markdown that can't be written back the same becomes a `source` node in `markdownDoc.ts` and is edited as markdown. Never let a part drop out: anything the parser has no place for must end up in one. A new kind of node needs a case in the test with made-up documents.
+- Only one markdown block is an editor at a time. The others are plain previews, which keeps long notes fast. Editor and preview must look the same, or the page jumps on a click.
 - `BlockView` is memoised. Passing it a new object or function on each render makes every key press redraw every block. Put new actions in the `actions` object in `App.tsx`, which is made once.
 - Blocks unmount when scrolled away. State kept only inside a block is lost. Copying a long selection in View first draws the blocks it covers (`drawSelected`).
 - `IntersectionObserver` needs `root: document`, because the page is in a frame and `rootMargin` is ignored otherwise.

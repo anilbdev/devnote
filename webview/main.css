@@ -166,20 +166,117 @@ h1.title {
   white-space: pre;
 }
 
-/* Stays in view at the top while a long source scrolls, below the View and Edit switch. */
-.mode {
+/* Above the block and over the space there. Stays in view, below the switch, in a long block. */
+.bar {
   position: sticky;
-  top: 44px;
+  top: 80px;
   z-index: 1;
-  display: flex;
-  justify-content: flex-end;
   height: 0;
-  padding-right: 6px;
 }
 
-.mode button {
-  height: fit-content;
-  margin-top: 6px;
+.bar > div {
+  position: absolute;
+  bottom: 2px;
+  left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 3px;
+  border: 1px solid var(--vscode-widget-border, var(--vscode-input-border, #8884));
+  border-radius: 6px;
+  background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+}
+
+.bar .group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.bar button {
+  min-width: 26px;
+  padding: 2px 7px;
+  border-color: transparent;
+}
+
+.bar button:not([aria-pressed="true"]) {
+  background: transparent;
+  color: var(--vscode-foreground);
+}
+
+.bar button[aria-pressed="true"] {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+
+.bar .bold {
+  font-weight: 700;
+}
+
+.bar .italic {
+  font-style: italic;
+}
+
+.bar .strike {
+  text-decoration: line-through;
+}
+
+.bar .code {
+  font-family: var(--vscode-editor-font-family);
+}
+
+.bar select,
+.bar input {
+  padding: 2px 4px;
+  border: 1px solid var(--vscode-dropdown-border, transparent);
+  border-radius: 4px;
+  background: var(--vscode-dropdown-background);
+  color: var(--vscode-dropdown-foreground);
+  font: inherit;
+}
+
+.popup {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  display: flex;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--vscode-widget-border, var(--vscode-input-border, #8884));
+  border-radius: 6px;
+  background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, #0005);
+}
+
+.popup input {
+  width: 280px;
+}
+
+.table-size {
+  flex-direction: column;
+  align-items: center;
+  outline: none;
+}
+
+.squares {
+  display: grid;
+}
+
+/* The space between squares belongs to them, so that the pointer is always on one. */
+.squares span {
+  width: 16px;
+  height: 16px;
+  border: 1px solid transparent;
+  background: #8885;
+  background-clip: padding-box;
+  cursor: pointer;
+}
+
+.squares .picked {
+  background-color: var(--vscode-button-background);
 }
 
 .card {
@@ -354,6 +451,46 @@ figcaption {
 
 .markdown .empty {
   opacity: 0.6;
+}
+
+.markdown .ProseMirror {
+  outline: none;
+  white-space: break-spaces;
+}
+
+.markdown .ProseMirror pre {
+  white-space: pre;
+}
+
+.markdown .ProseMirror[data-empty]::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  color: var(--vscode-input-placeholderForeground);
+  pointer-events: none;
+}
+
+/* The preview has no paragraphs in the items of a list without blank lines. */
+.markdown [data-tight] > li > p {
+  margin: 0;
+}
+
+.markdown .selectedCell {
+  background: var(--vscode-editor-selectionBackground);
+}
+
+.markdown .ProseMirror :is(th, td) {
+  min-width: 60px;
+}
+
+.markdown .far-image {
+  color: var(--vscode-textLink-foreground);
+}
+
+/* A part that is edited as markdown, because it could not be written back the same. */
+.markdown pre.source {
+  border-left: 3px solid var(--vscode-textBlockQuote-border);
+  font-family: var(--vscode-editor-font-family);
+  font-size: var(--vscode-editor-font-size);
 }
 
 .markdown h1,

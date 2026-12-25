@@ -1,9 +1,12 @@
-import { type Node, Slice } from "prosemirror-model";
-import { EditorState, TextSelection } from "prosemirror-state";
+import { Slice } from "prosemirror-model";
+import { EditorState } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { Line } from "../src/text";
-import { docToLines, linesToDoc, plugins, sliceToText } from "./richText";
+import { replaceChanged } from "./replaceChanged";
+import { docToLines, linesToDoc, plugins, sliceToText, textButtons } from "./richText";
+import { Toolbar, toolbarKey } from "./Toolbar";
+import { useShowsToolbar } from "./vscode";
 
 type Props = {
   content: Line[];
@@ -20,10 +23,17 @@ export function TextBlock(props: Props) {
   latest.current = props;
   /** The content the editor already shows. */
   const shown = useRef(content);
+  const showsToolbar = useShowsToolbar();
+  const [hasFocus, setHasFocus] = useState(false);
+  /** The state the toolbar shows. Kept only while there is one, so that typing stays quick. */
+  const [state, setState] = useState<EditorState>();
+  const hasToolbar = showsToolbar && hasFocus;
+  const wantsState = useRef(hasToolbar);
+  wantsState.current = hasToolbar;
 
   useLayoutEffect(() => {
     const editor = new EditorView(host.current!, {
-      state: EditorState.create({ doc: linesToDoc(shown.current), plugins }),
+      state: EditorState.create({ doc: linesToDoc(shown.current), plugins: [toolbarKey, ...plugins] }),
       attributes: {
         class: "text",
         role: "textbox",
@@ -45,6 +55,7 @@ export function TextBlock(props: Props) {
       dispatchTransaction(transaction) {
         editor.updateState(editor.state.apply(transaction));
         markEmpty(editor);
+        if (wantsState.current) setState(editor.state);
         if (!transaction.docChanged || transaction.getMeta("outside")) return;
         shown.current = docToLines(editor.state.doc);
         latest.current.onChange(shown.current);
@@ -68,24 +79,22 @@ export function TextBlock(props: Props) {
     replaceChanged(view.current, linesToDoc(content));
   }, [content]);
 
-  return <div ref={host} />;
-}
-
-/** Changes only the part that differs, and leaves the cursor there. */
-function replaceChanged(view: EditorView, next: Node) {
-  const { doc, tr } = view.state;
-  const start = doc.content.findDiffStart(next.content);
-  if (start === null) return;
-  let { a, b } = doc.content.findDiffEnd(next.content)!;
-  // Repeated text can make the two ends overlap.
-  const overlap = start - Math.min(a, b);
-  if (overlap > 0) {
-    a += overlap;
-    b += overlap;
-  }
-  tr.replace(start, a, next.slice(start, b)).setMeta("outside", true);
-  tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(b, tr.doc.content.size)), -1));
-  view.dispatch(tr);
+  return (
+    <div
+      onFocus={() => {
+        setState(view.current?.state);
+        setHasFocus(true);
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setHasFocus(false);
+      }}
+    >
+      {hasToolbar && view.current && (
+        <Toolbar view={view.current} state={state ?? view.current.state} groups={textButtons} />
+      )}
+      <div ref={host} />
+    </div>
+  );
 }
 
 function markEmpty(view: EditorView) {
