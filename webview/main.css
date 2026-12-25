@@ -324,8 +324,32 @@ figcaption {
   overflow-wrap: anywhere;
 }
 
-.markdown.editable:hover {
-  border-color: var(--vscode-widget-border, var(--vscode-input-border, #8884));
+/* An outline, because code reaches the edge and would cover a border. */
+.markdown.editable:hover:not(:focus-visible) {
+  outline: 1px solid var(--vscode-widget-border, var(--vscode-input-border, #8884));
+  outline-offset: -1px;
+}
+
+/* The space between blocks is enough. */
+.markdown > div > :first-child {
+  margin-top: 0;
+}
+
+.markdown > div > :last-child {
+  margin-bottom: 0;
+}
+
+/* Boxes line up with the edges of text blocks and diagrams, and the words in them with other words. */
+.markdown > div > pre,
+.markdown > div > table,
+.markdown > div > blockquote {
+  margin-left: -13px;
+  margin-right: -13px;
+}
+
+.markdown ul,
+.markdown ol {
+  padding-left: 28px;
 }
 
 .markdown .empty {
@@ -350,7 +374,7 @@ figcaption {
 
 .markdown blockquote {
   margin: 0.8em 0;
-  padding: 0 12px;
+  padding: 0 13px 0 10px;
   border-left: 3px solid var(--vscode-textBlockQuote-border);
   background: var(--vscode-textBlockQuote-background);
 }
@@ -379,7 +403,7 @@ figcaption {
 
 .markdown pre {
   overflow-x: auto;
-  padding: 10px 12px;
+  padding: 10px 13px;
   border-radius: 4px;
   background: var(--vscode-textCodeBlock-background);
 }

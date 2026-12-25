@@ -32,7 +32,7 @@ The JSON text document is the only source of truth. VS Code handles saving, undo
 | `webview/scrollPlace.ts` | Keeps the page still while guessed heights become real |
 | `webview/TextBlock.tsx`, `richText.ts` | Text blocks, using ProseMirror with one flat list of lines |
 | `webview/ModeSwitch.tsx`, `ViewText.tsx` | The View and Edit switch, and text blocks in View, which have no editor behind them |
-| `webview/MarkdownBlock.tsx`, `renderMarkdown.ts` | Markdown blocks |
+| `webview/MarkdownBlock.tsx`, `renderMarkdown.ts`, `highlight.ts` | Markdown blocks, code colours, and guessing the language |
 | `webview/DiagramBlock.tsx`, `drawPreview.ts` | The diagram preview, and the larger picture in View. Drawn pictures are kept by their `data` object |
 | `webview/DiagramEditor.tsx`, `shrinkImage.ts` | The Excalidraw editor, and pasted pictures to WebP |
 | `esbuild.mjs`, `scripts/notices.mjs` | The build, bundled fonts and licence notices |

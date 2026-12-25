@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { isBareCode } from "../webview/highlight";
 import { renderMarkdown } from "../webview/renderMarkdown";
 
 describe("renderMarkdown", () => {
@@ -9,6 +10,47 @@ describe("renderMarkdown", () => {
 
   it("highlights code in a known language", () => {
     expect(renderMarkdown("```ts\nconst a = 1;\n```")).toContain('class="hljs-keyword">const');
+  });
+
+  it.each(["python", "Python", "py", "python3", "Python 3.12", "{python}", "python:main.py", ""])(
+    "highlights Python labelled %j",
+    (label) => {
+      const html = renderMarkdown(`\`\`\`${label}\nfor i in range(10):\n    print("a")\n\`\`\``);
+      expect(html).toContain('class="hljs-keyword">for');
+      expect(html).toContain('class="hljs-string"');
+    },
+  );
+
+  it("shows code pasted without a code block as code, with its indentation", () => {
+    for (const code of [
+      'import os\n\n# Read it\ndef load(path):\n    with open(path) as f:\n        return f.read()',
+      'x = 5\nif x > 3:\n    print("big")',
+      'const a = await fetch("/x");\nif (a.ok) {\n  console.log(a);\n}',
+    ]) {
+      const html = renderMarkdown(code);
+      expect(html).toMatch(/^<pre><code>.*hljs-/s);
+      expect(html.replace(/<[^>]+>/g, "").replaceAll("&quot;", '"').replaceAll("&gt;", ">")).toBe(code);
+    }
+  });
+
+  it.each([
+    "The login fails after an hour.\nRestarting helps.",
+    "# Notes\n\nFor each user, do this:\n\n    x = 1",
+    "# Setup\n\n- import the file\n- print(it)",
+    "Steps:\nimport the data (all of it)\nreturn to the page;",
+    "**x** = 5\n`y` = 6",
+    "Total = 5 apples\nWe should buy more of them.\nReturn the rest.",
+    "Hi team,\nif this fails:\ncall me (Anna)",
+    "# One\n# Two\n# Three",
+    "```python\nx = 1\ny = 2\n```",
+    "Use this:\n```\nimport os\nprint(os)\n```",
+  ])("keeps markdown and prose as they are: %j", (source) => {
+    expect(isBareCode(source)).toBe(false);
+  });
+
+  it("leaves text without a label uncoloured when it is not clearly code", () => {
+    expect(renderMarkdown("```\nToken refresh fails after an hour\n```")).not.toContain("hljs-");
+    expect(renderMarkdown("```\nsrc/\n  app.ts\n  main.ts\n```")).not.toContain("hljs-");
   });
 
   it("shows code in an unknown language, such as Mermaid, as it is", () => {
@@ -25,6 +67,8 @@ describe("renderMarkdown", () => {
     "<script>alert(1)</script>",
     "<img src=x onerror=alert(1)>",
     "```html\n<script>alert(1)</script>\n```",
+    "```\n<script>alert(1)</script>\n```",
+    "import a;\nlet b = '<script>alert(1)</script>';",
     "```nope\n<script>alert(1)</script>\n```",
     '```"><script>alert(1)</script>\ncode\n```',
     '![<script>alert(1)</script>](https://a.b/"onerror="alert(1))',

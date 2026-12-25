@@ -2,6 +2,17 @@
 
 What changed in each version, newest first. The layout follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers follow [Semantic Versioning](https://semver.org).
 
+## [0.8.1] - 2026-12-25
+
+### Changed
+
+- Code in markdown gets colours without a language after the opening ```, when it is clear which language it is. Labels such as `python3` work too, and Dart, Dockerfile, PowerShell and Scala are new.
+- Code pasted into a markdown block without ``` around it shows as code. The note keeps the text as you pasted it.
+
+### Fixed
+
+- Code, tables and quotes in the markdown preview line up with text blocks and diagrams.
+
 ## [0.8.0] - 2026-12-25
 
 ### Added

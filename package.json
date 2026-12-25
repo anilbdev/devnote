@@ -2,7 +2,7 @@
   "name": "kurukkan-notes",
   "displayName": "Kurukkan Notes",
   "description": "Notes for developers: text, markdown and Excalidraw diagrams together in one .kkn file.",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "publisher": "anilbdev",
   "license": "MIT",
   "icon": "images/icon.png",

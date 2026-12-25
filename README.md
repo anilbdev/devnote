@@ -26,7 +26,7 @@ Any file ending in `.kkn` opens in this editor. So do `.devnote` files, from bef
 | Italic | `Ctrl+I` | `Cmd+I` |
 | Strikethrough | `Ctrl+Shift+X` | `Cmd+Shift+X` |
 
-**Markdown.** Paste a whole answer and it shows rendered, with tables and highlighted code. Click it to edit the source, and press Escape or **Preview** to see it rendered again. Pasting on the page, outside any block, adds the text as a new markdown block.
+**Markdown.** Paste a whole answer and it shows rendered, with tables and highlighted code. Code gets its colours even when it has no language name or no ``` around it, as long as it is clearly code. Click it to edit the source, and press Escape or **Preview** to see it rendered again. Pasting on the page, outside any block, adds the text as a new markdown block.
 
 **Diagrams.** Click a diagram to open the full Excalidraw editor, then **Done** to go back to the page. You can paste screenshots into a diagram too.
 
