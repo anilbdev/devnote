@@ -36,7 +36,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "npm run build && node test/e2e/run.mjs",
-    "package": "npm run build && vsce package --no-dependencies"
+    "package": "npm run build && vsce package --no-dependencies --skip-license"
   },
   "devDependencies": {
     "@excalidraw/excalidraw": "^0.18.1",
