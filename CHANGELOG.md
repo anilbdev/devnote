@@ -2,9 +2,9 @@
 
 What changed in each version, newest first. The layout follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers follow [Semantic Versioning](https://semver.org).
 
-## [0.6.0] - Unreleased
+## [0.7.0] - 2026-12-25
 
-The first version prepared for the VS Code Marketplace.
+The first version for the VS Code Marketplace.
 
 ### Added
 
@@ -13,7 +13,7 @@ The first version prepared for the VS Code Marketplace.
 
 ### Changed
 
-- The extension is called Devnote Canvas. Notes still end in `.devnote`.
+- The extension is called Kurukkan Notes, and new notes end in `.kkn`. Notes ending in `.devnote` still open. Uninstall the old Devnote extension first, or both will want to open them.
 
 ### Removed
 

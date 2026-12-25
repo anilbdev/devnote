@@ -1,19 +1,19 @@
 import { homedir } from "node:os";
 import * as vscode from "vscode";
-import { createDevnote, minimalEdit, parseDevnote, serializeDevnote } from "./format";
+import { createNote, minimalEdit, parseNote, serializeNote } from "./format";
 import type { FromPage, ToPage } from "./messages";
 import { applyOperation, type Operation } from "./operations";
 
-const VIEW_TYPE = "devnote.editor";
+const VIEW_TYPE = "kurukkanNotes.editor";
 const FLUSH_TIMEOUT_MS = 1000;
 
 export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(
     vscode.window.registerCustomEditorProvider(
       VIEW_TYPE,
-      new DevnoteEditorProvider(context.extensionUri),
+      new NoteEditorProvider(context.extensionUri),
     ),
-    vscode.commands.registerCommand("devnote.newNote", newNote),
+    vscode.commands.registerCommand("kurukkanNotes.newNote", newNote),
   );
 }
 
@@ -22,15 +22,15 @@ async function newNote() {
   const uri = await vscode.window.showSaveDialog({
     title: "New note",
     saveLabel: "Create",
-    defaultUri: vscode.Uri.joinPath(folder, "untitled.devnote"),
-    filters: { Devnote: ["devnote"] },
+    defaultUri: vscode.Uri.joinPath(folder, "untitled.kkn"),
+    filters: { "Kurukkan Notes": ["kkn"] },
   });
   if (!uri) return;
-  await vscode.workspace.fs.writeFile(uri, Buffer.from(serializeDevnote(createDevnote())));
+  await vscode.workspace.fs.writeFile(uri, Buffer.from(serializeNote(createNote())));
   await vscode.commands.executeCommand("vscode.openWith", uri, VIEW_TYPE);
 }
 
-class DevnoteEditorProvider implements vscode.CustomTextEditorProvider {
+class NoteEditorProvider implements vscode.CustomTextEditorProvider {
   constructor(private readonly extensionUri: vscode.Uri) {}
 
   resolveCustomTextEditor(document: vscode.TextDocument, panel: vscode.WebviewPanel) {
@@ -50,10 +50,10 @@ class DevnoteEditorProvider implements vscode.CustomTextEditorProvider {
     const isShown = (text: string) => {
       if (text === shownText) return true;
       if (shownText === undefined) return false;
-      const before = parseDevnote(shownText);
-      const after = parseDevnote(text);
+      const before = parseNote(shownText);
+      const after = parseNote(text);
       if (after.status !== "ok" || before.status !== "ok") return false;
-      if (serializeDevnote(before.doc) !== serializeDevnote(after.doc)) return false;
+      if (serializeNote(before.doc) !== serializeNote(after.doc)) return false;
       shownText = text;
       return true;
     };
@@ -62,7 +62,7 @@ class DevnoteEditorProvider implements vscode.CustomTextEditorProvider {
 
     const show = () => {
       const text = document.getText();
-      const result = parseDevnote(text);
+      const result = parseNote(text);
       shownText = text;
       if (result.status === "invalid") {
         showingError = true;
@@ -78,10 +78,10 @@ class DevnoteEditorProvider implements vscode.CustomTextEditorProvider {
 
     const editFor = (operations: Operation[]) => {
       const before = document.getText();
-      const result = parseDevnote(before);
+      const result = parseNote(before);
       // Files that are broken or from a newer version are never written.
       if (result.status !== "ok") return undefined;
-      const after = serializeDevnote(operations.reduce(applyOperation, result.doc), before);
+      const after = serializeNote(operations.reduce(applyOperation, result.doc), before);
       if (after === before) return undefined;
       const { start, end, text } = minimalEdit(before, after);
       const range = new vscode.Range(document.positionAt(start), document.positionAt(end));
@@ -96,7 +96,7 @@ class DevnoteEditorProvider implements vscode.CustomTextEditorProvider {
         const change = new vscode.WorkspaceEdit();
         change.set(document.uri, [edit]);
         if (!(await vscode.workspace.applyEdit(change))) {
-          vscode.window.showErrorMessage("Devnote could not update the file with your last change.");
+          vscode.window.showErrorMessage("Kurukkan Notes could not update the file with your last change.");
           show();
         }
       });
@@ -191,7 +191,7 @@ function errorPage(webview: vscode.Webview, error: string) {
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}'">
 </head>
 <body>
-  <h2>Devnote can't show this file</h2>
+  <h2>Kurukkan Notes can't show this file</h2>
   <p>${escapeHtml(error)}</p>
   <p>The file has not been changed.</p>
   <button id="open">Open as text</button>

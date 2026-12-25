@@ -30,7 +30,7 @@ export function DiagramBlock({ block, readOnly, onOpen, onCaption }: Props) {
         setPicture(url);
       })
       .catch((error) => {
-        console.error("Devnote could not draw a preview.", error);
+        console.error("Kurukkan Notes could not draw a preview.", error);
         if (current) setFailed(true);
       });
     return () => {

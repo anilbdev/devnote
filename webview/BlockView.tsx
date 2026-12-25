@@ -152,7 +152,7 @@ function Body({ block, readOnly, isEditing, actions, takesFocus }: Props & { tak
       );
     }
   }
-  return <div className="card">This version of Devnote can't show this block. It is kept as it is.</div>;
+  return <div className="card">This version of Kurukkan Notes can't show this block. It is kept as it is.</div>;
 }
 
 /** Between blocks it appears on hover. At the end of the page it always shows. */

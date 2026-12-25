@@ -1,4 +1,4 @@
-/** The .devnote file format, versions 1 and 2. No VS Code or browser dependencies. */
+/** The .kkn file format, versions 1 and 2. No VS Code or browser dependencies. */
 
 import { isValidLine, type Line } from "./text";
 
@@ -20,23 +20,24 @@ export type DiagramBlock = Extra & {
 export type UnknownBlock = Extra & { id: string; type: string };
 export type Block = TextBlock | MarkdownBlock | DiagramBlock | UnknownBlock;
 
-export type Devnote = Extra & {
-  type: "devnote";
+export type Note = Extra & {
+  /** "devnote" is the first name of the format. Files that have it keep it. */
+  type: "kurukkan-notes" | "devnote";
   version: number;
   title?: string;
   blocks: Block[];
 };
 
 export type ParseResult =
-  | { status: "ok"; doc: Devnote }
+  | { status: "ok"; doc: Note }
   /** Written by a newer version of the format: show it, never write it. */
-  | { status: "newer"; version: number; doc: Devnote }
-  /** Not a readable devnote file: never write it. */
+  | { status: "newer"; version: number; doc: Note }
+  /** Not a readable note: never write it. */
   | { status: "invalid"; error: string };
 
-export function createDevnote(): Devnote {
+export function createNote(): Note {
   // The lowest version that covers what is in the note, so that older apps can open it.
-  return { type: "devnote", version: 1, blocks: [] };
+  return { type: "kurukkan-notes", version: 1, blocks: [] };
 }
 
 /** Whether a block follows the rules of this version. Blocks in newer files may not. */
@@ -45,9 +46,9 @@ export function isValidBlock(block: unknown): block is Block {
 }
 
 /** Reads a file. An empty file counts as a new, empty note. */
-export function parseDevnote(source: string): ParseResult {
+export function parseNote(source: string): ParseResult {
   const text = source.replace(/^\uFEFF/, "");
-  if (text.trim() === "") return { status: "ok", doc: createDevnote() };
+  if (text.trim() === "") return { status: "ok", doc: createNote() };
 
   let value: unknown;
   try {
@@ -56,8 +57,8 @@ export function parseDevnote(source: string): ParseResult {
     return { status: "invalid", error: `This file is not valid JSON. ${(error as Error).message}` };
   }
 
-  if (!isObject(value) || value.type !== "devnote") {
-    return invalid('"type" must be "devnote".');
+  if (!isObject(value) || (value.type !== "kurukkan-notes" && value.type !== "devnote")) {
+    return invalid('"type" must be "kurukkan-notes".');
   }
   const { version } = value;
   if (typeof version !== "number" || !Number.isInteger(version) || version < 1) {
@@ -66,7 +67,7 @@ export function parseDevnote(source: string): ParseResult {
   if (!Array.isArray(value.blocks)) return invalid('"blocks" must be a list.');
 
   // A newer version may have changed the rules for blocks, so they are not checked.
-  if (version > FORMAT_VERSION) return { status: "newer", version, doc: value as Devnote };
+  if (version > FORMAT_VERSION) return { status: "newer", version, doc: value as Note };
 
   if (value.title !== undefined && typeof value.title !== "string") {
     return invalid('"title" must be text.');
@@ -76,14 +77,14 @@ export function parseDevnote(source: string): ParseResult {
     const problem = checkBlock(block, ids);
     if (problem) return invalid(`Block ${index + 1}: ${problem}`);
   }
-  return { status: "ok", doc: value as Devnote };
+  return { status: "ok", doc: value as Note };
 }
 
 /**
  * Writes a note as two-space JSON. Pass the text being replaced so that its
  * line endings and final newline are kept.
  */
-export function serializeDevnote(doc: Devnote, previous = ""): string {
+export function serializeNote(doc: Note, previous = ""): string {
   const json = JSON.stringify(doc, null, 2);
   const eol = previous.includes("\r\n") ? "\r\n" : "\n";
   const endsWithNewline = previous.trim() === "" || previous.endsWith("\n");
@@ -136,7 +137,7 @@ function checkBlock(block: unknown, ids: Set<string>): string | undefined {
 }
 
 function invalid(detail: string): ParseResult {
-  return { status: "invalid", error: `This is not a valid devnote file. ${detail}` };
+  return { status: "invalid", error: `This is not a valid note. ${detail}` };
 }
 
 function isObject(value: unknown): value is Extra {

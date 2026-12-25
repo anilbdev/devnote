@@ -1,8 +1,8 @@
-# Devnote Canvas
+# Kurukkan Notes
 
 Keep text, markdown and [Excalidraw](https://excalidraw.com) diagrams together in one file, on one scrolling page, without leaving VS Code.
 
-Paste the answer an AI assistant gave you, sketch the architecture next to it, and write down what you found. It is all saved in a single `.devnote` file that you can keep beside your code and commit to Git.
+Paste the answer an AI assistant gave you, sketch the architecture next to it, and write down what you found. It is all saved in a single `.kkn` file that you can keep beside your code and commit to Git.
 
 ![A note with a list, a rendered markdown answer with code, and a diagram](images/note.png)
 
@@ -11,10 +11,10 @@ Paste the answer an AI assistant gave you, sketch the architecture next to it, a
 ## Start a note
 
 1. Open the Command Palette (`Ctrl+Shift+P`, or `Cmd+Shift+P` on a Mac).
-2. Run **Devnote: New Note** and choose where to save it.
+2. Run **Kurukkan Notes: New Note** and choose where to save it.
 3. Add blocks with the **+ Text**, **+ Markdown** and **+ Diagram** buttons.
 
-Any file ending in `.devnote` opens in this editor.
+Any file ending in `.kkn` opens in this editor. So do `.devnote` files, from before the extension had its name.
 
 ## What you can do
 
@@ -50,6 +50,10 @@ Any file ending in `.devnote` opens in this editor.
 ## The file format
 
 The format is open and [described here](docs/format.md), so other tools can read and write it.
+
+## The name
+
+Kurukkan is the Malayalam word for fox.
 
 ## Feedback
 

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { type Devnote, parseDevnote, serializeDevnote } from "../src/format";
+import { type Note, parseNote, serializeNote } from "../src/format";
 import { applyOperation, type Operation } from "../src/operations";
 
 const text = (id: string) => ({ id, type: "text", content: [id] });
-const note = (...ids: string[]): Devnote => ({ type: "devnote", version: 1, blocks: ids.map(text) });
-const order = (doc: Devnote) => doc.blocks.map((block) => block.id).join("");
+const note = (...ids: string[]): Note => ({ type: "kurukkan-notes", version: 1, blocks: ids.map(text) });
+const order = (doc: Note) => doc.blocks.map((block) => block.id).join("");
 
 describe("applyOperation", () => {
   it.each<[string, Operation, string]>([
@@ -55,6 +55,6 @@ describe("applyOperation", () => {
 
   it("gives a file that can be read again", () => {
     const after = applyOperation(note(), { type: "insert", block: text("x"), after: null });
-    expect(parseDevnote(serializeDevnote(after)).status).toBe("ok");
+    expect(parseNote(serializeNote(after)).status).toBe("ok");
   });
 });

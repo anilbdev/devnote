@@ -1,7 +1,7 @@
-import type { Devnote } from "./format";
+import type { Note } from "./format";
 
 /** Puts back the old object for each block that is the same, so that only changed blocks are redrawn. */
-export function keepUnchanged(before: Devnote | undefined, after: Devnote): Devnote {
+export function keepUnchanged(before: Note | undefined, after: Note): Note {
   if (!before) return after;
   const old = new Map(before.blocks.map((block) => [block?.id, block]));
   return {

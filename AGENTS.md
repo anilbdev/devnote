@@ -1,6 +1,6 @@
 # Notes for coding agents
 
-Devnote Canvas is a VS Code extension that edits `.devnote` files: one JSON file holding text, markdown and Excalidraw diagram blocks. Read [CONTRIBUTING.md](CONTRIBUTING.md) for the commands and [docs/format.md](docs/format.md) for the format.
+Kurukkan Notes is a VS Code extension that edits `.kkn` files: one JSON file holding text, markdown and Excalidraw diagram blocks. Read [CONTRIBUTING.md](CONTRIBUTING.md) for the commands and [docs/format.md](docs/format.md) for the format.
 
 ## Rules that must hold
 
@@ -36,6 +36,7 @@ The JSON text document is the only source of truth. VS Code handles saving, undo
 
 ## Easy to get wrong
 
+- The project was first called Devnote. The repository still has that name, and files ending in `.devnote` or with the type `devnote` must keep working.
 - `BlockView` is memoised. Passing it a new object or function on each render makes every key press redraw every block. Put new actions in the `actions` object in `App.tsx`, which is made once.
 - Blocks unmount when scrolled away. State kept only inside a block is lost.
 - `IntersectionObserver` needs `root: document`, because the page is in a frame and `rootMargin` is ignored otherwise.
@@ -44,7 +45,7 @@ The JSON text document is the only source of truth. VS Code handles saving, undo
 - VS Code does not open custom text editors for files above 50 MB, and shows no warning when a note grows past that.
 - The console message "Skipped glyph subsetting" from Excalidraw is expected. It wants `eval`, which is blocked.
 - Bundling Excalidraw needs `conditions: ["production"]` in esbuild.
-- In a brand new VS Code profile the first `.devnote` file can open as text. The e2e tests do a warm-up launch for this.
+- In a brand new VS Code profile the first `.kkn` file can open as text. The e2e tests do a warm-up launch for this.
 - In e2e tests, wait about a second after clicking into a text block before pressing Home or End.
 
 ## Before you finish

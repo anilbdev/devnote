@@ -1,6 +1,6 @@
 import { EditorState, TextSelection } from "prosemirror-state";
 import { describe, expect, it } from "vitest";
-import { createDevnote, parseDevnote } from "../src/format";
+import { createNote, parseNote } from "../src/format";
 import { applyOperation } from "../src/operations";
 import type { Line } from "../src/text";
 import { docToLines, lineNumbers, linesToDoc, plugins, sliceToText } from "../webview/richText";
@@ -33,18 +33,18 @@ describe("lines in the file", () => {
 
   it("raise the version only when a note has formatted lines", () => {
     const block = { id: "a", type: "text", content: [""] };
-    const doc = applyOperation(createDevnote(), { type: "insert", block, after: null });
+    const doc = applyOperation(createNote(), { type: "insert", block, after: null });
     const plain = applyOperation(doc, { type: "setContent", id: "a", content: ["x"] });
     const rich = applyOperation(doc, { type: "setContent", id: "a", content: [item("bullet", "x")] });
     expect([plain.version, rich.version]).toEqual([1, 2]);
-    expect(parseDevnote(JSON.stringify(rich)).status).toBe("ok");
+    expect(parseNote(JSON.stringify(rich)).status).toBe("ok");
   });
 
   it.each([5, { text: 5 }, { list: "roman", text: "" }, { text: [{ text: "a", bold: "yes" }] }, { list: "bullet", indent: -1, text: "" }])(
     "are refused when wrong: %j",
     (line) => {
-      const doc = { type: "devnote", version: 2, blocks: [{ id: "a", type: "text", content: [line] }] };
-      expect(parseDevnote(JSON.stringify(doc)).status).toBe("invalid");
+      const doc = { type: "kurukkan-notes", version: 2, blocks: [{ id: "a", type: "text", content: [line] }] };
+      expect(parseNote(JSON.stringify(doc)).status).toBe("invalid");
     },
   );
 });

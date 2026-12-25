@@ -1,8 +1,8 @@
 {
-  "name": "devnote",
-  "displayName": "Devnote Canvas",
-  "description": "Notes for developers: text, markdown and Excalidraw diagrams together in one .devnote file.",
-  "version": "0.6.0",
+  "name": "kurukkan-notes",
+  "displayName": "Kurukkan Notes",
+  "description": "Notes for developers: text, markdown and Excalidraw diagrams together in one .kkn file.",
+  "version": "0.7.0",
   "publisher": "anilbdev",
   "license": "MIT",
   "icon": "images/icon.png",
@@ -46,9 +46,12 @@
   "contributes": {
     "customEditors": [
       {
-        "viewType": "devnote.editor",
-        "displayName": "Devnote",
+        "viewType": "kurukkanNotes.editor",
+        "displayName": "Kurukkan Notes",
         "selector": [
+          {
+            "filenamePattern": "*.kkn"
+          },
           {
             "filenamePattern": "*.devnote"
           }
@@ -58,9 +61,9 @@
     ],
     "commands": [
       {
-        "command": "devnote.newNote",
+        "command": "kurukkanNotes.newNote",
         "title": "New Note",
-        "category": "Devnote"
+        "category": "Kurukkan Notes"
       }
     ]
   },

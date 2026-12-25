@@ -1,5 +1,5 @@
 {
-  "type": "devnote",
+  "type": "kurukkan-notes",
   "version": 2,
   "title": "Login keeps failing",
   "blocks": [
@@ -65,7 +65,7 @@
       "data": {
         "type": "excalidraw",
         "version": 2,
-        "source": "devnote",
+        "source": "kurukkan-notes",
         "elements": [
           {
             "id": "box0",

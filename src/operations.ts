@@ -2,7 +2,7 @@
  * Changes to a note. The page applies each one to what it shows, and the
  * extension applies the same one to the file.
  */
-import type { Block, Devnote } from "./format";
+import type { Block, Note } from "./format";
 import type { Line } from "./text";
 
 export type Scene = { [key: string]: unknown };
@@ -19,7 +19,7 @@ export type Operation =
   | { type: "delete"; id: string };
 
 /** Returns the changed note, or the same object if there is nothing to change. */
-export function applyOperation(doc: Devnote, operation: Operation): Devnote {
+export function applyOperation(doc: Note, operation: Operation): Note {
   if (operation.type === "setTitle") {
     const { type, version, title: _old, ...rest } = doc;
     // An empty title is left out of the file.

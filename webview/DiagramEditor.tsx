@@ -43,7 +43,7 @@ export default function DiagramEditor({ scene, readOnly, onChange }: Props) {
     );
     const changed = touched.current && json !== saved.current;
     saved.current = json;
-    return changed ? { ...JSON.parse(json), source: "devnote" } : undefined;
+    return changed ? { ...JSON.parse(json), source: "kurukkan-notes" } : undefined;
   };
 
   /** Excalidraw asks for the id of a new picture first, and then uses the data it has under that id. */
@@ -59,7 +59,7 @@ export default function DiagramEditor({ scene, readOnly, onChange }: Props) {
       }
     } catch (error) {
       // Excalidraw then stores the picture itself, or says what is wrong with it.
-      console.error("Devnote could not shrink a picture.", error);
+      console.error("Kurukkan Notes could not shrink a picture.", error);
     }
     return id;
   };

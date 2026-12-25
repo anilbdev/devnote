@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import type { Block, Devnote, DiagramBlock } from "../src/format";
+import type { Block, DiagramBlock, Note } from "../src/format";
 import { keepUnchanged } from "../src/keepUnchanged";
 import type { FromPage, ToPage } from "../src/messages";
 import { applyOperation, type Operation, type Scene } from "../src/operations";
@@ -20,7 +20,7 @@ const vscode = acquireVsCodeApi();
 const outbox = new Outbox((operations) => vscode.postMessage({ type: "edit", operations }));
 
 type Shown = {
-  doc: Devnote;
+  doc: Note;
   readOnly: boolean;
   /** Goes up when the file changes outside this page. */
   revision: number;
@@ -245,7 +245,7 @@ export function App() {
     <main className="page" ref={page}>
       {readOnly && (
         <p className="notice">
-          This note was made with a newer version of Devnote, so you can read it but not change it.
+          This note was made with a newer version of Kurukkan Notes, so you can read it but not change it.
         </p>
       )}
       <input

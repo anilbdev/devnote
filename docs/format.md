@@ -1,4 +1,4 @@
-# The .devnote file format
+# The .kkn file format
 
 Versions 1 and 2. The code that reads and checks files is [src/format.ts](../src/format.ts) and [src/text.ts](../src/text.ts); if this page and the code disagree, one of them has a bug.
 
@@ -6,7 +6,7 @@ A note is one UTF-8 JSON file, written with two-space indentation. Everything in
 
 ```json
 {
-  "type": "devnote",
+  "type": "kurukkan-notes",
   "version": 1,
   "title": "Login flow",
   "blocks": [
@@ -35,10 +35,12 @@ A note is one UTF-8 JSON file, written with two-space indentation. Everything in
 
 | Field | Meaning |
 | --- | --- |
-| `type` | Always `devnote` |
+| `type` | Always `kurukkan-notes` |
 | `version` | A whole number. 2 if a text block has formatted lines, otherwise 1 |
 | `title` | Optional text |
 | `blocks` | The blocks in page order |
+
+The format was first called devnote. Files with the type `devnote`, or with a name ending in `.devnote`, follow the same rules. Apps must open them, and keep their `type` when saving.
 
 An empty file counts as a new, empty note.
 

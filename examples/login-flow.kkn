@@ -1,5 +1,5 @@
 {
-  "type": "devnote",
+  "type": "kurukkan-notes",
   "version": 1,
   "title": "Login flow",
   "blocks": [
@@ -28,7 +28,7 @@
       "data": {
         "type": "excalidraw",
         "version": 2,
-        "source": "devnote",
+        "source": "kurukkan-notes",
         "elements": [],
         "appState": {},
         "files": {}

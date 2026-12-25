@@ -13,8 +13,8 @@ if (!VSCODE_PATH) throw new Error("Set VSCODE_PATH to the VS Code program.");
 
 const root = path.resolve(import.meta.dirname, "../..");
 const shots = path.join(root, "test-results");
-const work = await mkdtemp(path.join(tmpdir(), "devnote-"));
-const example = await readFile(path.join(root, "examples/login-flow.devnote"), "utf8");
+const work = await mkdtemp(path.join(tmpdir(), "kkn-"));
+const example = await readFile(path.join(root, "examples/login-flow.kkn"), "utf8");
 const fileIn = (name) => path.join(work, "notes", name);
 const readNote = async (name) => JSON.parse(await readFile(fileIn(name), "utf8"));
 const drawn = (note) => note.blocks.at(-1).data.elements.filter((element) => !element.isDeleted);
@@ -120,21 +120,21 @@ async function save(window) {
 
 const tests = {
   async "write a text note from start to finish"() {
-    await writeFile(fileIn("start.devnote"), "");
-    let { app, window } = await launch("start.devnote");
+    await writeFile(fileIn("start.kkn"), "");
+    let { app, window } = await launch("start.kkn");
     await editorFrame(window, "input.title");
     await window.keyboard.press("Control+Shift+p");
     const dialog = window.locator(".quick-input-widget input[type=text]");
     await dialog.waitFor();
-    await dialog.fill(">Devnote: New Note");
+    await dialog.fill(">Kurukkan Notes: New Note");
     await window.locator(".quick-input-list .focused", { hasText: "New Note" }).waitFor();
     await window.keyboard.press("Enter");
-    await until(async () => /untitled\.devnote/.test(await dialog.inputValue()), "save dialog");
-    await dialog.fill(fileIn("text.devnote"));
+    await until(async () => /untitled\.kkn/.test(await dialog.inputValue()), "save dialog");
+    await dialog.fill(fileIn("text.kkn"));
     await window.waitForTimeout(500);
     await window.keyboard.press("Enter");
-    await window.locator(".tab.active", { hasText: "text.devnote" }).waitFor();
-    await until(async () => (await readFile(fileIn("text.devnote"), "utf8").catch(() => "")) !== "", "created");
+    await window.locator(".tab.active", { hasText: "text.kkn" }).waitFor();
+    await until(async () => (await readFile(fileIn("text.kkn"), "utf8").catch(() => "")) !== "", "created");
     await window.waitForTimeout(1500);
     // The first note's frame is hidden, not gone.
     let frame;
@@ -149,7 +149,7 @@ const tests = {
     await frame.getByText("+ Text").last().click();
     await window.keyboard.type("second");
     await save(window); // Before the page's own delay has passed.
-    let note = await readNote("text.devnote");
+    let note = await readNote("text.kkn");
     assert.equal(note.title, "My day");
     assert.deepEqual(texts(note), ["first\n  indented <b>\ttab", "second"]);
 
@@ -157,7 +157,7 @@ const tests = {
     await second.hover();
     await second.getByLabel("Move up").click();
     await save(window);
-    assert.deepEqual(texts(await readNote("text.devnote")), ["second", "first\n  indented <b>\ttab"]);
+    assert.deepEqual(texts(await readNote("text.kkn")), ["second", "first\n  indented <b>\ttab"]);
 
     await frame.locator(".block").nth(1).hover();
     await frame.locator(".block").nth(1).getByLabel("Delete").click();
@@ -187,21 +187,21 @@ const tests = {
     assert.equal(await area.evaluate(() => getSelection().focusOffset), 3, "cursor stays put");
     await window.screenshot({ path: path.join(shots, "text.png") });
     await save(window);
-    const saved = await readFile(fileIn("text.devnote"), "utf8");
+    const saved = await readFile(fileIn("text.kkn"), "utf8");
     assert.deepEqual(texts(JSON.parse(saved)), ["abcsecond", "first\n  indented <b>\ttab"]);
     await app.close();
 
-    ({ app, window } = await launch("text.devnote"));
+    ({ app, window } = await launch("text.kkn"));
     frame = await editorFrame(window, textBlock);
     assert.equal(await frame.locator(textBlock).last().innerText(), "first\n  indented <b>\ttab");
     assert.equal(await isDirty(window), false, "reopening must not change the note");
-    assert.equal(await readFile(fileIn("text.devnote"), "utf8"), saved);
+    assert.equal(await readFile(fileIn("text.kkn"), "utf8"), saved);
     await app.close();
   },
 
   async "paste an AI answer as one markdown block"() {
-    await writeFile(fileIn("paste.devnote"), "");
-    const { app, window, problems } = await launch("paste.devnote");
+    await writeFile(fileIn("paste.kkn"), "");
+    const { app, window, problems } = await launch("paste.kkn");
     const frame = await editorFrame(window, "input.title");
     const answer = await readFile(path.join(root, "test/e2e/ai-answer.md"), "utf8");
     await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), answer);
@@ -210,7 +210,7 @@ const tests = {
     const markdown = frame.locator(".markdown");
     await markdown.waitFor();
     await save(window);
-    let { blocks } = await readNote("paste.devnote");
+    let { blocks } = await readNote("paste.kkn");
     assert.equal(blocks.length, 1);
     assert.equal(blocks[0].type, "markdown");
     assert.equal(blocks[0].content.join("\n"), answer.trimEnd());
@@ -237,7 +237,7 @@ const tests = {
     await app.evaluate(({ clipboard }) => clipboard.writeText("a **b**"));
     await window.keyboard.press("Control+v");
     await save(window);
-    ({ blocks } = await readNote("paste.devnote"));
+    ({ blocks } = await readNote("paste.kkn"));
     assert.deepEqual(blocks.map((block) => block.type), ["markdown", "text"]);
     assert.deepEqual(blocks[1].content, ["a **b**"]);
     assert.match(blocks[0].content[0], /^Edited\. /);
@@ -247,14 +247,14 @@ const tests = {
     await source.waitFor();
     await frame.locator(".block", { has: source }).getByLabel("Move down").click();
     await save(window);
-    ({ blocks } = await readNote("paste.devnote"));
+    ({ blocks } = await readNote("paste.kkn"));
     assert.deepEqual(blocks.map((block) => block.type), ["text", "markdown"]);
     await app.close();
   },
 
   async "lists and formatting in a text block"() {
-    await writeFile(fileIn("rich.devnote"), "");
-    const { app, window } = await launch("rich.devnote");
+    await writeFile(fileIn("rich.kkn"), "");
+    const { app, window } = await launch("rich.kkn");
     const frame = await editorFrame(window, "input.title");
     await frame.getByText("+ Text").click();
     const { keyboard } = window;
@@ -273,7 +273,7 @@ const tests = {
     await keyboard.press("Backspace"); // Brings back "2. " as typed.
     await keyboard.type("literal");
     await save(window);
-    const note = await readNote("rich.devnote");
+    const note = await readNote("rich.kkn");
     assert.deepEqual(note.blocks[0].content, [
       { list: "ordered", text: "one" },
       { list: "ordered", text: "two" },
@@ -299,7 +299,7 @@ const tests = {
     await keyboard.press("Control+z");
     await until(async () => (await frame.locator(`${textBlock} strong`).count()) === 1, "undo bold");
     await save(window);
-    assert.deepEqual((await readNote("rich.devnote")).blocks, note.blocks);
+    assert.deepEqual((await readNote("rich.kkn")).blocks, note.blocks);
 
     // Copied within the note, formatting stays.
     await keyboard.press("Control+a");
@@ -307,14 +307,14 @@ const tests = {
     await frame.getByText("+ Text").last().click();
     await keyboard.press("Control+v");
     await save(window);
-    const { blocks } = await readNote("rich.devnote");
+    const { blocks } = await readNote("rich.kkn");
     assert.deepEqual(blocks[1].content, blocks[0].content);
     await app.close();
   },
 
   async "paste into a new markdown block shows the preview"() {
-    await writeFile(fileIn("cell.devnote"), "");
-    const { app, window } = await launch("cell.devnote");
+    await writeFile(fileIn("cell.kkn"), "");
+    const { app, window } = await launch("cell.kkn");
     const frame = await editorFrame(window, "input.title");
     const source = frame.getByLabel("Markdown source");
     await app.evaluate(({ clipboard }) => clipboard.writeText("## Title\n\n- a"));
@@ -330,28 +330,28 @@ const tests = {
     await frame.getByText("Preview").click();
     await until(async () => (await frame.locator(".markdown li").innerText()) === "abc", "preview button");
     await save(window);
-    assert.deepEqual((await readNote("cell.devnote")).blocks[0].content, ["## Title", "", "- abc"]);
+    assert.deepEqual((await readNote("cell.kkn")).blocks[0].content, ["## Title", "", "- abc"]);
     await app.close();
   },
 
   async "typing survives an immediate switch to another tab"() {
-    await writeFile(fileIn("switch.devnote"), example);
-    const { app, window } = await launch("switch.devnote");
+    await writeFile(fileIn("switch.kkn"), example);
+    const { app, window } = await launch("switch.kkn");
     const frame = await editorFrame(window, textBlock);
     await frame.locator(textBlock).click();
     await window.keyboard.press("Control+End");
     await window.keyboard.type("quick");
     await window.keyboard.press("Control+n");
     await window.locator(".tab.active", { hasText: "Untitled" }).waitFor();
-    await window.locator(".tab", { hasText: "switch.devnote" }).click();
+    await window.locator(".tab", { hasText: "switch.kkn" }).click();
     const again = await editorFrame(window, textBlock);
     await until(async () => /quick$/.test(await again.locator(textBlock).innerText()), "text kept");
     await app.close();
   },
 
   async "draw, save at once, reopen"() {
-    await writeFile(fileIn("draw.devnote"), example);
-    let { app, window, requests, problems } = await launch("draw.devnote");
+    await writeFile(fileIn("draw.kkn"), example);
+    let { app, window, requests, problems } = await launch("draw.kkn");
     let frame = await editorFrame(window, textBlock);
     await window.screenshot({ path: path.join(shots, "page.png") });
     await openDiagram(frame);
@@ -360,14 +360,14 @@ const tests = {
 
     await drawBox(window, frame, "r", 250, 200);
     await window.keyboard.press("Control+s"); // Before the page's own delay has passed.
-    await until(async () => drawn(await readNote("draw.devnote")).length === 1, "first save");
+    await until(async () => drawn(await readNote("draw.kkn")).length === 1, "first save");
 
     await drawBox(window, frame, "o", 500, 200);
     await until(() => isDirty(window), "unsaved dot");
     await window.keyboard.press("Control+z");
     await window.waitForTimeout(600);
     await save(window);
-    assert.equal(drawn(await readNote("draw.devnote")).length, 1, "undo removes one shape only");
+    assert.equal(drawn(await readNote("draw.kkn")).length, 1, "undo removes one shape only");
 
     await drawBox(window, frame, "t", 300, 400);
     await window.keyboard.type("Hello offline");
@@ -376,14 +376,14 @@ const tests = {
     await preview(frame).waitFor();
     await window.screenshot({ path: path.join(shots, "preview.png") });
     await save(window);
-    assert.equal(drawn(await readNote("draw.devnote")).length, 2, "text saved");
+    assert.equal(drawn(await readNote("draw.kkn")).length, 2, "text saved");
     const fonts = await frame.evaluate(() =>
       [...document.fonts].filter((font) => font.status === "loaded").map((font) => font.family),
     );
     assert.ok(fonts.includes("Excalifont"), `hand-drawn font loaded, got ${fonts}`);
     await app.close();
 
-    const saved = await readFile(fileIn("draw.devnote"), "utf8");
+    const saved = await readFile(fileIn("draw.kkn"), "utf8");
     assert.deepEqual(JSON.parse(saved).blocks.slice(0, 2), JSON.parse(example).blocks.slice(0, 2));
     assert.deepEqual(problems, [], "nothing was blocked");
     const outside = requests
@@ -393,21 +393,21 @@ const tests = {
     assert.ok(requests.length > 0, "requests were recorded");
     assert.deepEqual(outside, [], "the page asked for nothing on the internet");
 
-    ({ app, window } = await launch("draw.devnote"));
+    ({ app, window } = await launch("draw.kkn"));
     frame = await editorFrame(window, textBlock);
     await openDiagram(frame);
     await window.waitForTimeout(1500);
     await window.screenshot({ path: path.join(shots, "reopened.png") });
     assert.equal(await isDirty(window), false, "reopening must not change the note");
-    assert.equal(await readFile(fileIn("draw.devnote"), "utf8"), saved);
+    assert.equal(await readFile(fileIn("draw.kkn"), "utf8"), saved);
     await app.close();
   },
 
   async "edit a diagram twice, cancel, caption, image"() {
-    await writeFile(fileIn("twice.devnote"), "");
-    const { app, window, problems } = await launch("twice.devnote");
+    await writeFile(fileIn("twice.kkn"), "");
+    const { app, window, problems } = await launch("twice.kkn");
     const frame = await editorFrame(window, "input.title");
-    const count = async () => drawn(await readNote("twice.devnote")).length;
+    const count = async () => drawn(await readNote("twice.kkn")).length;
 
     // Cancel on a new diagram leaves nothing behind.
     await frame.getByText("+ Diagram").click();
@@ -423,7 +423,7 @@ const tests = {
     await preview(frame).waitFor();
     await save(window);
     assert.equal(await count(), 1);
-    const first = JSON.stringify((await readNote("twice.devnote")).blocks);
+    const first = JSON.stringify((await readNote("twice.kkn")).blocks);
 
     // Saved half way, then cancelled: the drawing goes back to how it was.
     await openDiagram(frame);
@@ -433,7 +433,7 @@ const tests = {
     await drawBox(window, frame, "d", 250, 380);
     await frame.getByText("Cancel").click();
     await save(window);
-    assert.equal(JSON.stringify((await readNote("twice.devnote")).blocks), first);
+    assert.equal(JSON.stringify((await readNote("twice.kkn")).blocks), first);
 
     await openDiagram(frame);
     await drawBox(window, frame, "o", 500, 200);
@@ -446,7 +446,7 @@ const tests = {
     await frame.getByText("Done").click();
     await frame.getByLabel("Caption").fill("How it fits together");
     await save(window);
-    const [block] = (await readNote("twice.devnote")).blocks;
+    const [block] = (await readNote("twice.kkn")).blocks;
     assert.equal(await count(), 3);
     assert.equal(block.caption, "How it fits together");
     assert.equal(Object.keys(block.data.files).length, 1, "the image is in the file");
@@ -457,8 +457,8 @@ const tests = {
   },
 
   async "pasted pictures are kept small, inside the note"() {
-    await writeFile(fileIn("picture.devnote"), "");
-    let { app, window, problems } = await launch("picture.devnote");
+    await writeFile(fileIn("picture.kkn"), "");
+    let { app, window, problems } = await launch("picture.kkn");
     let frame = await editorFrame(window, "input.title");
     // A Mac-size screenshot, made by drawing the editor itself four times.
     await window.keyboard.type("Some text to look at. ".repeat(8));
@@ -474,7 +474,7 @@ const tests = {
     await window.keyboard.press("Control+v");
     const stored = async () => {
       await save(window);
-      return Object.values((await readNote("picture.devnote")).blocks[0].data.files ?? {});
+      return Object.values((await readNote("picture.kkn")).blocks[0].data.files ?? {});
     };
     await window.waitForTimeout(1500);
     const [picture, ...others] = await stored();
@@ -493,9 +493,9 @@ const tests = {
     await window.screenshot({ path: path.join(shots, "picture.png") });
     await app.close();
     const names = (await readdir(path.join(work, "notes"))).filter((name) => name.includes("picture"));
-    assert.deepEqual(names, ["picture.devnote"], "the note is the only file");
+    assert.deepEqual(names, ["picture.kkn"], "the note is the only file");
 
-    ({ app, window } = await launch("picture.devnote"));
+    ({ app, window } = await launch("picture.kkn"));
     frame = await editorFrame(window, ".preview img");
     await openDiagram(frame);
     await window.waitForTimeout(1500);
@@ -513,8 +513,8 @@ const tests = {
       type: n % 2 ? "markdown" : "text",
       content: Array.from({ length: 1 + ((n * 7) % 23) }, (_, line) => `Block ${n} line ${line}`),
     }));
-    await writeFile(fileIn("place.devnote"), JSON.stringify({ type: "devnote", version: 1, blocks }, null, 2));
-    const { app, window } = await launch("place.devnote");
+    await writeFile(fileIn("place.kkn"), JSON.stringify({ type: "kurukkan-notes", version: 1, blocks }, null, 2));
+    const { app, window } = await launch("place.kkn");
     let frame = await editorFrame(window, textBlock);
     const mounted = () => frame.locator(".block").count();
     assert.ok((await mounted()) < 80, "only blocks near the window are drawn");
@@ -537,7 +537,7 @@ const tests = {
     assert.ok((await mounted()) < 80, "blocks far away are let go");
     await window.keyboard.press("Control+n");
     await window.locator(".tab.active", { hasText: "Untitled" }).waitFor();
-    await window.locator(".tab", { hasText: "place.devnote" }).click();
+    await window.locator(".tab", { hasText: "place.kkn" }).click();
     frame = await editorFrame(window, textBlock);
     await window.waitForTimeout(800);
     const after = await topBlock();
@@ -561,14 +561,30 @@ const tests = {
     await app.close();
   },
 
+  async "a note with the old name still works"() {
+    const old = example.replace('"type": "kurukkan-notes"', '"type": "devnote"');
+    await writeFile(fileIn("old.devnote"), old);
+    const { app, window } = await launch("old.devnote");
+    const frame = await editorFrame(window, textBlock);
+    await frame.locator(textBlock).click();
+    await window.keyboard.press("Control+End");
+    await window.keyboard.type(" Changed.");
+    await save(window);
+    // The unsaved dot may not have shown yet, so the save can still be under way.
+    await until(async () => /Changed\./.test(await readFile(fileIn("old.devnote"), "utf8")), "in the file");
+    const saved = await readFile(fileIn("old.devnote"), "utf8");
+    assert.equal(saved, old.replace("Check the clock on the server.", "Check the clock on the server. Changed."));
+    await app.close();
+  },
+
   async "keep what this version does not know"() {
     const note = JSON.parse(example);
     note.tags = ["auth"];
     note.blocks[0].colour = "red";
     note.blocks.splice(1, 0, { id: "t", type: "table", rows: [["1"]] });
     note.blocks.push({ id: "m", type: "diagram", engine: "other", data: { a: 1 } });
-    await writeFile(fileIn("unknown.devnote"), JSON.stringify(note, null, 2));
-    const { app, window } = await launch("unknown.devnote");
+    await writeFile(fileIn("unknown.kkn"), JSON.stringify(note, null, 2));
+    const { app, window } = await launch("unknown.kkn");
     const frame = await editorFrame(window, textBlock);
     assert.equal(await frame.getByText("can't show this block").count(), 2);
     await frame.locator(textBlock).click();
@@ -577,29 +593,29 @@ const tests = {
     await window.keyboard.type("changed");
     await save(window);
     note.blocks[0].content = ["changed"];
-    await until(async () => /changed/.test(await readFile(fileIn("unknown.devnote"), "utf8")), "in the file");
-    assert.equal(await readFile(fileIn("unknown.devnote"), "utf8"), JSON.stringify(note, null, 2));
+    await until(async () => /changed/.test(await readFile(fileIn("unknown.kkn"), "utf8")), "in the file");
+    assert.equal(await readFile(fileIn("unknown.kkn"), "utf8"), JSON.stringify(note, null, 2));
     await app.close();
   },
 
   async "a file that breaks and is repaired while open"() {
-    await writeFile(fileIn("merge.devnote"), example);
-    const { app, window } = await launch("merge.devnote");
+    await writeFile(fileIn("merge.kkn"), example);
+    const { app, window } = await launch("merge.kkn");
     await editorFrame(window, textBlock);
     const conflict = `<<<<<<< HEAD\n${example}`;
-    await writeFile(fileIn("merge.devnote"), conflict);
+    await writeFile(fileIn("merge.kkn"), conflict);
     await editorFrame(window, "#open");
-    assert.equal(await readFile(fileIn("merge.devnote"), "utf8"), conflict);
-    await writeFile(fileIn("merge.devnote"), example.replace("Login flow", "Repaired"));
+    assert.equal(await readFile(fileIn("merge.kkn"), "utf8"), conflict);
+    await writeFile(fileIn("merge.kkn"), example.replace("Login flow", "Repaired"));
     const frame = await editorFrame(window, textBlock);
     assert.equal(await frame.locator("input.title").inputValue(), "Repaired");
     await app.close();
   },
 
   async "typing during automatic saves loses nothing"() {
-    await writeFile(fileIn("auto.devnote"), example.trimEnd());
+    await writeFile(fileIn("auto.kkn"), example.trimEnd());
     await setSettings({ "files.autoSave": "afterDelay", "files.autoSaveDelay": 100, "files.insertFinalNewline": true });
-    const { app, window } = await launch("auto.devnote");
+    const { app, window } = await launch("auto.kkn");
     const frame = await editorFrame(window, textBlock);
     await frame.locator(textBlock).click();
     await window.keyboard.press("Control+End");
@@ -607,7 +623,7 @@ const tests = {
     await window.keyboard.type(words, { delay: 35 });
     const expected = `Check the clock on the server.${words}`;
     assert.equal((await frame.locator(textBlock).innerText()).split("\n")[1], expected);
-    await until(async () => (await readNote("auto.devnote")).blocks[0].content[1] === expected, "all saved");
+    await until(async () => (await readNote("auto.kkn")).blocks[0].content[1] === expected, "all saved");
     await app.close();
     await setSettings({});
   },
@@ -630,9 +646,9 @@ const tests = {
     });
     // A pasted screenshot of about 5 MB.
     blocks[59].data.files.f = { id: "f", mimeType: "image/png", dataURL: `data:image/png;base64,${"A".repeat(5_000_000)}` };
-    const source = `${JSON.stringify({ type: "devnote", version: 1, blocks }, null, 2)}\n`;
-    await writeFile(fileIn("large.devnote"), source);
-    const { app, window } = await launch("large.devnote");
+    const source = `${JSON.stringify({ type: "kurukkan-notes", version: 1, blocks }, null, 2)}\n`;
+    await writeFile(fileIn("large.kkn"), source);
+    const { app, window } = await launch("large.kkn");
     let start = Date.now();
     const frame = await editorFrame(window, textBlock);
     const opened = Date.now() - start;
@@ -647,7 +663,7 @@ const tests = {
     start = Date.now();
     await window.keyboard.press("Control+s");
     const isSaved = async () =>
-      /quick typing here/.test((await readNote("large.devnote").catch(() => undefined))?.blocks[0].content[0]);
+      /quick typing here/.test((await readNote("large.kkn").catch(() => undefined))?.blocks[0].content[0]);
     await until(isSaved, "typing saved");
     const saved = Date.now() - start;
     const slowest = await frame.evaluate(() => window.slowest);
@@ -658,23 +674,23 @@ const tests = {
   },
 
   async "a broken file is shown as an error and left alone"() {
-    await writeFile(fileIn("broken.devnote"), '{ "type": "devnote", ');
-    const { app, window } = await launch("broken.devnote");
+    await writeFile(fileIn("broken.kkn"), '{ "type": "kurukkan-notes", ');
+    const { app, window } = await launch("broken.kkn");
     const frame = await editorFrame(window, "#open");
     await window.keyboard.press("Control+s");
     await frame.locator("#open").click();
     await window.locator(".monaco-editor .view-line").first().waitFor();
-    assert.equal(await readFile(fileIn("broken.devnote"), "utf8"), '{ "type": "devnote", ');
+    assert.equal(await readFile(fileIn("broken.kkn"), "utf8"), '{ "type": "kurukkan-notes", ');
     await app.close();
   },
 
   async "a file from a newer version is read-only"() {
     const newer = JSON.stringify({
-      type: "devnote", version: 99, title: 5,
+      type: "kurukkan-notes", version: 99, title: 5,
       blocks: [{ id: "a", type: "text", content: ["old kind"] }, { type: "text" }, null],
     });
-    await writeFile(fileIn("newer.devnote"), newer);
-    const { app, window } = await launch("newer.devnote");
+    await writeFile(fileIn("newer.kkn"), newer);
+    const { app, window } = await launch("newer.kkn");
     const frame = await editorFrame(window, textBlock);
     await frame.locator(textBlock).click();
     await window.keyboard.type("change");
@@ -682,14 +698,14 @@ const tests = {
     await window.waitForTimeout(800);
     assert.equal(await frame.locator(".tools, .add").count(), 0);
     assert.equal(await isDirty(window), false);
-    assert.equal(await readFile(fileIn("newer.devnote"), "utf8"), newer);
+    assert.equal(await readFile(fileIn("newer.kkn"), "utf8"), newer);
     await app.close();
   },
 };
 
 // In a brand new profile, VS Code opens the first file before it knows about custom editors.
-await writeFile(fileIn("warmup.devnote"), "");
-const warmup = await launch("warmup.devnote");
+await writeFile(fileIn("warmup.kkn"), "");
+const warmup = await launch("warmup.kkn");
 await warmup.window.locator(".tab.active").waitFor();
 await warmup.window.waitForTimeout(3000);
 await warmup.app.close();

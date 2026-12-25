@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { Devnote } from "../src/format";
+import type { Note } from "../src/format";
 import { keepUnchanged } from "../src/keepUnchanged";
 
-const note = (data: object): Devnote => ({
-  type: "devnote",
+const note = (data: object): Note => ({
+  type: "kurukkan-notes",
   version: 1,
   blocks: [
     { id: "t", type: "text", content: ["hi"] },

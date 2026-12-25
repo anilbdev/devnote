@@ -9,7 +9,7 @@ You need Node.js 22 or later and VS Code.
 ```sh
 npm install
 npm run build
-code --extensionDevelopmentPath="$PWD" examples/tour.devnote
+code --extensionDevelopmentPath="$PWD" examples/tour.kkn
 ```
 
 After a change, run `npm run build` again and reload the VS Code window.
@@ -28,12 +28,12 @@ How the code fits together, and the rules it must keep, are in [AGENTS.md](AGENT
 ## Release
 
 1. Move the changes in [CHANGELOG.md](CHANGELOG.md) under the new version, with today's date.
-2. Set the version: `npm version --no-git-tag-version 0.6.0`.
+2. Set the version: `npm version --no-git-tag-version 0.7.0`.
 3. Run `npm run typecheck`, `npm test` and `npm run test:e2e`.
 4. Run `npm run package`, install the `.vsix` with **Extensions: Install from VSIX**, and try it.
-5. Commit, tag the commit `v0.6.0` and push.
+5. Commit, tag the commit `v0.7.0` and push.
 6. Upload the `.vsix` on the [publisher page](https://marketplace.visualstudio.com/manage).
 
-The Marketplace shows `README.md` and `CHANGELOG.md` from the package. Their pictures are loaded from this repository's `main` branch, so push before you publish, and use PNG because SVG is refused. A version number can be published only once, and the extension's ID (`anilbdev.devnote`) can never change.
+The Marketplace shows `README.md` and `CHANGELOG.md` from the package. Their pictures are loaded from this repository's `main` branch, so push before you publish, and use PNG because SVG is refused. A version number can be published only once, and the extension's ID (`anilbdev.kurukkan-notes`) can never change.
 
 If the build stops because a package has no licence file, add its licence text to `licenses/` and `scripts/notices.mjs`.
