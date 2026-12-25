@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { DiagramBlock as DiagramBlockData } from "../src/format";
 
 type Props = {
@@ -8,14 +8,9 @@ type Props = {
   onCaption(caption: string): void;
 };
 
-/** How far outside the window a preview is prepared, so that it is ready when scrolled to. */
-const DRAW_AHEAD = "600px";
-
 /** A picture of the drawing. A click opens the large editor. */
 export function DiagramBlock({ block, readOnly, onOpen, onCaption }: Props) {
   const { data, caption = "" } = block;
-  const frame = useRef<HTMLButtonElement>(null);
-  const [near, setNear] = useState(false);
   const [picture, setPicture] = useState<string>();
   const [failed, setFailed] = useState(false);
 
@@ -23,18 +18,7 @@ export function DiagramBlock({ block, readOnly, onOpen, onCaption }: Props) {
     !Array.isArray(data.elements) || data.elements.every((element) => element?.isDeleted);
 
   useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry?.isIntersecting) setNear(true);
-      },
-      { rootMargin: DRAW_AHEAD },
-    );
-    observer.observe(frame.current!);
-    return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
-    if (!near || isEmpty) return;
+    if (isEmpty) return;
     let current = true;
     let url: string | undefined;
     setFailed(false);
@@ -53,13 +37,12 @@ export function DiagramBlock({ block, readOnly, onOpen, onCaption }: Props) {
       current = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [near, isEmpty, data]);
+  }, [isEmpty, data]);
 
   const action = readOnly ? "Open diagram" : "Edit diagram";
   return (
     <figure className="diagram">
       <button
-        ref={frame}
         type="button"
         className="preview"
         aria-label={caption ? `${action}: ${caption}` : action}

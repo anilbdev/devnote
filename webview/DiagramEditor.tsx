@@ -1,8 +1,9 @@
 import "./assetPath";
 import { Excalidraw, MainMenu, restore, serializeAsJSON } from "@excalidraw/excalidraw";
-import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import type { BinaryFileData, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useEffect, useRef } from "react";
 import type { Scene } from "../src/operations";
+import { readDataURL, shrinkImage } from "./shrinkImage";
 import { isLightTheme } from "./theme";
 
 const USER_INPUT = ["pointerdown", "keydown", "paste", "drop"] as const;
@@ -45,8 +46,27 @@ export default function DiagramEditor({ scene, readOnly, onChange }: Props) {
     return changed ? { ...JSON.parse(json), source: "devnote" } : undefined;
   };
 
+  /** Excalidraw asks for the id of a new picture first, and then uses the data it has under that id. */
+  const addShrunk = async (file: File) => {
+    const hash = await crypto.subtle.digest("SHA-1", await file.arrayBuffer());
+    const id = Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    try {
+      const small = await shrinkImage(file);
+      if (small) {
+        const dataURL = await readDataURL(small);
+        const picture = { id, mimeType: "image/webp", dataURL, created: Date.now() } as BinaryFileData;
+        api.current?.addFiles([picture]);
+      }
+    } catch (error) {
+      // Excalidraw then stores the picture itself, or says what is wrong with it.
+      console.error("Devnote could not shrink a picture.", error);
+    }
+    return id;
+  };
+
   return (
     <Excalidraw
+      generateIdForFile={addShrunk}
       excalidrawAPI={(value) => {
         api.current = value;
       }}

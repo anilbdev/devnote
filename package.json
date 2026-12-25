@@ -2,7 +2,7 @@
   "name": "devnote",
   "displayName": "Devnote (working name)",
   "description": "Notes for developers: text, markdown and diagrams in one file.",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "publisher": "anilbdev",
   "license": "UNLICENSED",

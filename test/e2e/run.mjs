@@ -3,7 +3,7 @@
  * Set VSCODE_PATH to the VS Code program (the Electron binary, not the `code` script).
  */
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { _electron } from "playwright-core";
@@ -453,6 +453,111 @@ const tests = {
     await until(async () => preview(frame).evaluate((image) => image.naturalWidth > 100), "preview drawn");
     await window.screenshot({ path: path.join(shots, "twice.png") });
     assert.deepEqual(problems, [], "nothing was blocked");
+    await app.close();
+  },
+
+  async "pasted pictures are kept small, inside the note"() {
+    await writeFile(fileIn("picture.devnote"), "");
+    let { app, window, problems } = await launch("picture.devnote");
+    let frame = await editorFrame(window, "input.title");
+    // A Mac-size screenshot, made by drawing the editor itself four times.
+    await window.keyboard.type("Some text to look at. ".repeat(8));
+    const png = await app.evaluate(async ({ BrowserWindow, clipboard, nativeImage }) => {
+      const shot = await BrowserWindow.getAllWindows()[0].webContents.capturePage();
+      const big = nativeImage.createFromBuffer(shot.toPNG()).resize({ width: 3024, quality: "best" });
+      clipboard.writeImage(big);
+      return big.resize({ width: 1440 }).toPNG().length;
+    });
+    await frame.getByText("+ Diagram").click();
+    await frame.locator(canvas).waitFor();
+    await frame.locator(canvas).click({ position: { x: 500, y: 400 } });
+    await window.keyboard.press("Control+v");
+    const stored = async () => {
+      await save(window);
+      return Object.values((await readNote("picture.devnote")).blocks[0].data.files ?? {});
+    };
+    await window.waitForTimeout(1500);
+    const [picture, ...others] = await stored();
+    assert.deepEqual(others, []);
+    assert.equal(picture.mimeType, "image/webp");
+    const [kind, base64] = picture.dataURL.split(",");
+    assert.equal(kind, "data:image/webp;base64");
+    const webp = Buffer.from(base64, "base64");
+    assert.equal(webp.subarray(8, 12).toString(), "WEBP");
+    await writeFile(path.join(shots, "picture.webp"), webp);
+    console.log(`      as PNG ${Math.round(png / 1024)} KB, stored ${Math.round(webp.length / 1024)} KB`);
+    assert.ok(webp.length < png / 2, "at least half the size of a PNG");
+    await frame.getByText("Done").click();
+    await preview(frame).waitFor();
+    await window.waitForTimeout(500);
+    await window.screenshot({ path: path.join(shots, "picture.png") });
+    await app.close();
+    const names = (await readdir(path.join(work, "notes"))).filter((name) => name.includes("picture"));
+    assert.deepEqual(names, ["picture.devnote"], "the note is the only file");
+
+    ({ app, window } = await launch("picture.devnote"));
+    frame = await editorFrame(window, ".preview img");
+    await openDiagram(frame);
+    await window.waitForTimeout(1500);
+    await window.screenshot({ path: path.join(shots, "picture-reopened.png") });
+    await drawBox(window, frame, "r", 100, 100);
+    await window.waitForTimeout(500);
+    assert.deepEqual(await stored(), [picture], "reopening and drawing keep the picture as it is");
+    assert.deepEqual(problems, []);
+    await app.close();
+  },
+
+  async "a long note keeps its place"() {
+    const blocks = Array.from({ length: 400 }, (_, n) => ({
+      id: `b${n}`,
+      type: n % 2 ? "markdown" : "text",
+      content: Array.from({ length: 1 + ((n * 7) % 23) }, (_, line) => `Block ${n} line ${line}`),
+    }));
+    await writeFile(fileIn("place.devnote"), JSON.stringify({ type: "devnote", version: 1, blocks }, null, 2));
+    const { app, window } = await launch("place.devnote");
+    let frame = await editorFrame(window, textBlock);
+    const mounted = () => frame.locator(".block").count();
+    assert.ok((await mounted()) < 80, "only blocks near the window are drawn");
+    const area = await window.locator(".tab.active").boundingBox();
+    await window.mouse.move(area.x + 500, 500);
+    for (let n = 0; n < 60; n++) {
+      await window.mouse.wheel(0, 400);
+      await window.waitForTimeout(20);
+    }
+    await window.waitForTimeout(800);
+    const topBlock = () =>
+      frame.evaluate(() => {
+        for (const slot of document.querySelectorAll(".slot")) {
+          const { top, bottom } = slot.getBoundingClientRect();
+          if (bottom > 0) return { id: slot.dataset.id, top: Math.round(top) };
+        }
+      });
+    const before = await topBlock();
+    assert.notEqual(before.id, "b0");
+    assert.ok((await mounted()) < 80, "blocks far away are let go");
+    await window.keyboard.press("Control+n");
+    await window.locator(".tab.active", { hasText: "Untitled" }).waitFor();
+    await window.locator(".tab", { hasText: "place.devnote" }).click();
+    frame = await editorFrame(window, textBlock);
+    await window.waitForTimeout(800);
+    const after = await topBlock();
+    assert.equal(after.id, before.id);
+    assert.ok(Math.abs(after.top - before.top) < 3, `same place: ${before.top}, ${after.top}`);
+
+    // The page is new, so it gets the wheel only once the mouse moves over it.
+    await window.mouse.move(area.x + 510, 510);
+    // Scrolling back up through heights that are still guesses never jumps.
+    const jumps = [];
+    for (let n = 0; n < 40; n++) {
+      const start = await topBlock();
+      await window.mouse.wheel(0, -100);
+      await window.waitForTimeout(150);
+      const top = await frame.evaluate((id) => document.querySelector(`[data-id="${id}"]`).getBoundingClientRect().top, start.id);
+      const moved = Math.round(top - start.top);
+      if (Math.abs(moved - 100) > 3) jumps.push(moved);
+    }
+    assert.deepEqual(jumps, [], "each step moves the page by the same amount");
+    assert.equal(await isDirty(window), false);
     await app.close();
   },
 

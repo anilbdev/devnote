@@ -1,32 +1,23 @@
-import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react";
-import {
-  type Block,
-  type Devnote,
-  type DiagramBlock as DiagramBlockData,
-  isValidBlock,
-  type MarkdownBlock as MarkdownBlockData,
-  type TextBlock as TextBlockData,
-} from "../src/format";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import type { Block, Devnote, DiagramBlock } from "../src/format";
+import { keepUnchanged } from "../src/keepUnchanged";
 import type { FromPage, ToPage } from "../src/messages";
 import { applyOperation, type Operation, type Scene } from "../src/operations";
-import { DiagramBlock } from "./DiagramBlock";
-import { MarkdownBlock } from "./MarkdownBlock";
+import { type Actions, AddBlock, BlockView } from "./BlockView";
 import { Outbox } from "./outbox";
-import { TextBlock } from "./TextBlock";
+import { currentPlace, type ScrollPlace, scrollToPlace } from "./scrollPlace";
 
 // Loaded only when a diagram is opened, so that notes open quickly.
 const DiagramEditor = lazy(() => import("./DiagramEditor"));
 
 declare function acquireVsCodeApi(): {
   postMessage(message: FromPage): void;
-  getState(): { scroll: number } | undefined;
-  setState(state: { scroll: number }): void;
+  getState(): { place?: ScrollPlace } | undefined;
+  setState(state: { place?: ScrollPlace }): void;
 };
 
 const vscode = acquireVsCodeApi();
 const outbox = new Outbox((operations) => vscode.postMessage({ type: "edit", operations }));
-
-type Kind = "text" | "markdown" | "diagram";
 
 type Shown = {
   doc: Devnote;
@@ -44,21 +35,50 @@ export function App() {
   const [editing, setEditing] = useState<string>();
   const drawing = useRef(false);
   const pointerDown = useRef(false);
+  const page = useRef<HTMLElement>(null);
 
   const showChange = (operation: Operation) =>
     setShown((last) => last && { ...last, doc: applyOperation(last.doc, operation) });
 
-  /** For single actions, such as adding a block. */
-  const perform = (operation: Operation) => {
-    showChange(operation);
-    outbox.send(operation);
-  };
-
-  /** For typing, which is sent after a short pause. */
-  const type = (target: string, operation: Operation) => {
-    showChange(operation);
-    outbox.queue(target, () => operation);
-  };
+  // Made once and only from things that never change, so that blocks can skip redrawing.
+  const [actions] = useState<Actions>(() => {
+    const perform = (operation: Operation) => {
+      showChange(operation);
+      outbox.send(operation);
+    };
+    const stopEditing = (id: string) => setEditing((last) => (last === id ? undefined : last));
+    return {
+      perform,
+      type(target, operation) {
+        showChange(operation);
+        outbox.queue(target, () => operation);
+      },
+      add(kind, after) {
+        const id = crypto.randomUUID();
+        const block: Block =
+          kind === "diagram"
+            ? { id, type: kind, engine: "excalidraw", data: {} }
+            : { id, type: kind, content: [""] };
+        setNewBlock(id);
+        if (kind === "markdown") setEditing(id);
+        if (kind === "diagram") setOpenDiagram({ id, before: {}, isNew: true });
+        perform({ type: "insert", block, after });
+      },
+      edit: setEditing,
+      stopEditing,
+      // Closing a source changes the height of the page. During a click that would move
+      // the thing being clicked away from the pointer, so it waits for the click to end.
+      stopEditingAfterClick(id) {
+        if (!pointerDown.current) stopEditing(id);
+        else window.addEventListener("pointerup", () => setTimeout(() => stopEditing(id)), { once: true });
+      },
+      openDiagram(id, before) {
+        setNewBlock(undefined);
+        setOpenDiagram({ id, before, isNew: false });
+      },
+    };
+  });
+  const { perform, type } = actions;
 
   useEffect(() => {
     const onMessage = ({ data }: MessageEvent<ToPage>) => {
@@ -68,7 +88,11 @@ export function App() {
       } else {
         outbox.clear();
         const { doc, readOnly } = data;
-        setShown((last) => ({ doc, readOnly, revision: (last?.revision ?? 0) + 1 }));
+        setShown((last) => ({
+          doc: keepUnchanged(last?.doc, doc),
+          readOnly,
+          revision: (last?.revision ?? 0) + 1,
+        }));
       }
     };
     const onKey = (event: KeyboardEvent) => {
@@ -94,7 +118,7 @@ export function App() {
     };
     const onLeave = () => outbox.sendPending();
     const onScroll = () => {
-      if (!drawing.current) vscode.setState({ scroll: window.scrollY });
+      if (!drawing.current && page.current) vscode.setState({ place: currentPlace(page.current) });
     };
     window.addEventListener("message", onMessage);
     document.addEventListener("keydown", onKey);
@@ -108,14 +132,6 @@ export function App() {
       window.removeEventListener("scrollend", onScroll);
     };
   }, []);
-
-  // Closing a source changes the height of the page. During a click that would move
-  // the thing being clicked away from the pointer, so it waits for the click to end.
-  const stopEditing = (id: string) => {
-    const close = () => setEditing((last) => (last === id ? undefined : last));
-    if (pointerDown.current) window.addEventListener("pointerup", () => setTimeout(close), { once: true });
-    else close();
-  };
 
   useEffect(() => {
     const onDown = () => {
@@ -151,20 +167,20 @@ export function App() {
     return () => document.removeEventListener("paste", onPaste);
   });
 
-  const page = useRef<HTMLElement>(null);
   useEffect(() => {
     if (newBlock) page.current?.querySelector(".block.new")?.scrollIntoView({ block: "nearest" });
   }, [newBlock]);
 
   const diagram = shown?.doc.blocks.find(
-    (block): block is DiagramBlockData => openDiagram !== undefined && block.id === openDiagram.id,
+    (block): block is DiagramBlock => openDiagram !== undefined && block.id === openDiagram.id,
   );
   drawing.current = diagram !== undefined;
 
   const showsPage = shown !== undefined && !diagram;
   useEffect(() => {
     // Coming back from a drawing, or from another tab, which makes VS Code reload the page.
-    if (showsPage) window.scrollTo(0, vscode.getState()?.scroll ?? 0);
+    const place = vscode.getState()?.place;
+    if (showsPage && place) scrollToPlace(page.current!, place);
   }, [showsPage]);
 
   if (!shown) return null;
@@ -225,63 +241,6 @@ export function App() {
     );
   }
 
-  const add = (kind: Kind, after: string | null) => {
-    const id = crypto.randomUUID();
-    const block: Block =
-      kind === "diagram"
-        ? { id, type: kind, engine: "excalidraw", data: {} }
-        : { id, type: kind, content: [""] };
-    setNewBlock(id);
-    if (kind === "markdown") setEditing(id);
-    if (kind === "diagram") setOpenDiagram({ id, before: {}, isNew: true });
-    perform({ type: "insert", block, after });
-  };
-
-  const body = (block: Block) => {
-    if (isValidBlock(block)) {
-      if (block.type === "text") {
-        return (
-          <TextBlock
-            content={(block as TextBlockData).content}
-            readOnly={readOnly}
-            autoFocus={block.id === newBlock}
-            onChange={(content) =>
-              type(block.id, { type: "setContent", id: block.id, content })
-            }
-          />
-        );
-      }
-      if (block.type === "markdown") {
-        return (
-          <MarkdownBlock
-            content={(block as MarkdownBlockData).content}
-            readOnly={readOnly}
-            editing={block.id === editing}
-            onEdit={() => setEditing(block.id)}
-            onDone={() => setEditing(undefined)}
-            onChange={(content) =>
-              type(block.id, { type: "setContent", id: block.id, content })
-            }
-          />
-        );
-      }
-      if (block.type === "diagram" && block.engine === "excalidraw") {
-        const diagramBlock = block as DiagramBlockData;
-        return (
-          <DiagramBlock
-            block={diagramBlock}
-            readOnly={readOnly}
-            onOpen={() => setOpenDiagram({ id: block.id, before: diagramBlock.data, isNew: false })}
-            onCaption={(caption) =>
-              type(`${block.id} caption`, { type: "setCaption", id: block.id, caption })
-            }
-          />
-        );
-      }
-    }
-    return <div className="card">This version of Devnote can't show this block. It is kept as it is.</div>;
-  };
-
   return (
     <main className="page" ref={page}>
       {readOnly && (
@@ -297,77 +256,23 @@ export function App() {
         readOnly={readOnly}
         onChange={(event) => type("title", { type: "setTitle", title: event.target.value })}
       />
-      {!readOnly && doc.blocks.length > 0 && <AddBlock onAdd={(kind) => add(kind, null)} />}
-      {doc.blocks.map((block, index) => {
-        const last = index === doc.blocks.length - 1;
-        return (
+      {!readOnly && doc.blocks.length > 0 && <AddBlock onAdd={(kind) => actions.add(kind, null)} />}
+      {doc.blocks.map((block, index) => (
+        <BlockView
           // Blocks in newer files may have no id.
-          <Fragment key={block?.id ?? index}>
-            <section
-              className={block?.id !== undefined && block.id === newBlock ? "block new" : "block"}
-              onBlur={(event) => {
-                // Still in this block, or the whole window lost focus: keep the source open.
-                if (event.currentTarget.contains(event.relatedTarget)) return;
-                if (event.target === document.activeElement) return;
-                stopEditing(block.id);
-              }}
-            >
-              {body(block)}
-              {!readOnly && (
-                <div className="tools">
-                  <button
-                    type="button"
-                    aria-label="Move up"
-                    title="Move up"
-                    disabled={index === 0}
-                    onClick={() => perform({ type: "move", id: block.id, by: -1 })}
-                  >
-                    ↑
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Move down"
-                    title="Move down"
-                    disabled={last}
-                    onClick={() => perform({ type: "move", id: block.id, by: 1 })}
-                  >
-                    ↓
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Delete"
-                    title="Delete"
-                    onClick={() => perform({ type: "delete", id: block.id })}
-                  >
-                    ✕
-                  </button>
-                </div>
-              )}
-            </section>
-            {!readOnly && !last && <AddBlock onAdd={(kind) => add(kind, block.id)} />}
-          </Fragment>
-        );
-      })}
+          key={block?.id ?? index}
+          block={block}
+          readOnly={readOnly}
+          isNew={block?.id !== undefined && block.id === newBlock}
+          isEditing={block?.id !== undefined && block.id === editing}
+          isFirst={index === 0}
+          isLast={index === doc.blocks.length - 1}
+          actions={actions}
+        />
+      ))}
       {!readOnly && (
-        <AddBlock always onAdd={(kind) => add(kind, doc.blocks.at(-1)?.id ?? null)} />
+        <AddBlock always onAdd={(kind) => actions.add(kind, doc.blocks.at(-1)?.id ?? null)} />
       )}
     </main>
-  );
-}
-
-/** Between blocks it appears on hover. At the end of the page it always shows. */
-function AddBlock({ always, onAdd }: { always?: boolean; onAdd(kind: Kind): void }) {
-  return (
-    <div className={always ? "add always" : "add"}>
-      <button type="button" onClick={() => onAdd("text")}>
-        + Text
-      </button>
-      <button type="button" onClick={() => onAdd("markdown")}>
-        + Markdown
-      </button>
-      <button type="button" onClick={() => onAdd("diagram")}>
-        + Diagram
-      </button>
-    </div>
   );
 }
