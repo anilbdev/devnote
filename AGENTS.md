@@ -9,6 +9,7 @@ Kurukkan Notes is a VS Code extension that edits `.kkn` files: one JSON file hol
 - **Speed matters.** Typing in a note with thousands of blocks must stay instant. Measure before and after a change to the page.
 - **Nothing loads from the internet, and nothing in a note runs.** The page has a strict Content Security Policy. Keep markdown-it's `html` off.
 - **The format is versioned.** Follow "Changing the format" in docs/format.md, and update that page with the code.
+- **Changes to `main` go through a pull request.** Never push to `main`, and never approve or merge a pull request. Only the owner does that.
 
 ## How it fits together
 
@@ -52,7 +53,6 @@ The JSON text document is the only source of truth. VS Code handles saving, undo
 
 ## Before you finish
 
-- Never push to `main`. Open a pull request, which the owner approves.
 - Run `npm run typecheck`, `npm test` and the e2e tests that touch your change. Say plainly what you could not test. So far the tests have run only on Linux.
 - Add a line to `CHANGELOG.md` for anything a user would notice, and update `README.md` if it says something that is no longer true.
 - Write interface text and comments in short, plain sentences.
