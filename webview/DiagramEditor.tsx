@@ -1,5 +1,5 @@
 import "./assetPath";
-import { Excalidraw, restore, serializeAsJSON } from "@excalidraw/excalidraw";
+import { Excalidraw, MainMenu, restore, serializeAsJSON } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useEffect, useRef } from "react";
 import type { Scene } from "../src/operations";
@@ -65,6 +65,15 @@ export default function DiagramEditor({ scene, readOnly, onChange }: Props) {
           toggleTheme: false,
         },
       }}
-    />
+    >
+      {/* The usual menu also has links to websites. */}
+      <MainMenu>
+        <MainMenu.DefaultItems.SearchMenu />
+        <MainMenu.DefaultItems.Help />
+        <MainMenu.DefaultItems.ClearCanvas />
+        <MainMenu.Separator />
+        <MainMenu.DefaultItems.ChangeCanvasBackground />
+      </MainMenu>
+    </Excalidraw>
   );
 }

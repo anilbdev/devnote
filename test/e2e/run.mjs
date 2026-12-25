@@ -22,9 +22,8 @@ const drawn = (note) => note.blocks.at(-1).data.elements.filter((element) => !el
 await mkdir(shots, { recursive: true });
 await mkdir(path.join(work, "notes"));
 await mkdir(path.join(work, "user/User"), { recursive: true });
-await writeFile(
-  path.join(work, "user/User/settings.json"),
-  JSON.stringify({
+async function setSettings(extra) {
+  const settings = {
     "workbench.startupEditor": "none",
     "security.workspace.trust.enabled": false,
     "telemetry.telemetryLevel": "off",
@@ -32,8 +31,11 @@ await writeFile(
     "window.restoreWindows": "none",
     "chat.disableAIFeatures": true,
     "files.simpleDialog.enable": true,
-  }),
-);
+    ...extra,
+  };
+  await writeFile(path.join(work, "user/User/settings.json"), JSON.stringify(settings));
+}
+await setSettings({});
 
 const running = new Set();
 
@@ -62,9 +64,10 @@ async function launch(name) {
     if (!request.serviceWorker() && request.frame() !== window.mainFrame()) requests.push(request);
   });
   window.on("console", (message) => {
-    // Excalidraw lists an internet copy of each font as a spare. Blocking those is intended.
+    // Blocked on purpose: Excalidraw's spare copies of fonts on the internet, and a step
+    // that makes the fonts inside previews smaller but needs permission to run any code.
     const text = message.text();
-    if (/Content Security Policy/.test(text) && !/esm\.sh.*fonts/.test(text)) problems.push(text);
+    if (/Content Security Policy/.test(text) && !/esm\.sh.*fonts|^Skipped glyph subsetting/.test(text)) problems.push(text);
   });
   return { app, window, requests, problems };
 }
@@ -100,6 +103,13 @@ async function drawBox(window, frame, key, x, y) {
   await window.mouse.down();
   await window.mouse.move(area.x + x + 160, area.y + y + 90, { steps: 5 });
   await window.mouse.up();
+}
+
+const preview = (frame) => frame.locator(".preview img");
+
+async function openDiagram(frame) {
+  await frame.getByLabel(/^Edit diagram/).click();
+  await frame.locator(canvas).waitFor();
 }
 
 async function save(window) {
@@ -255,8 +265,7 @@ const tests = {
     let { app, window, requests, problems } = await launch("draw.devnote");
     let frame = await editorFrame(window, "textarea");
     await window.screenshot({ path: path.join(shots, "page.png") });
-    await frame.getByText("Open diagram").click();
-    await frame.locator(canvas).waitFor();
+    await openDiagram(frame);
     await window.waitForTimeout(1500);
     assert.equal(await isDirty(window), false, "opening a diagram must not change the note");
 
@@ -274,8 +283,9 @@ const tests = {
     await drawBox(window, frame, "t", 300, 400);
     await window.keyboard.type("Hello offline");
     await window.keyboard.press("Escape");
-    await frame.getByText("Back to note").click(); // Also before the delay.
-    await frame.getByText("Token refresh (2 shapes)").waitFor();
+    await frame.getByText("Done").click(); // Also before the delay.
+    await preview(frame).waitFor();
+    await window.screenshot({ path: path.join(shots, "preview.png") });
     await save(window);
     assert.equal(drawn(await readNote("draw.devnote")).length, 2, "text saved");
     const fonts = await frame.evaluate(() =>
@@ -296,12 +306,156 @@ const tests = {
 
     ({ app, window } = await launch("draw.devnote"));
     frame = await editorFrame(window, "textarea");
-    await frame.getByText("Open diagram").click();
-    await frame.locator(canvas).waitFor();
+    await openDiagram(frame);
     await window.waitForTimeout(1500);
     await window.screenshot({ path: path.join(shots, "reopened.png") });
     assert.equal(await isDirty(window), false, "reopening must not change the note");
     assert.equal(await readFile(fileIn("draw.devnote"), "utf8"), saved);
+    await app.close();
+  },
+
+  async "edit a diagram twice, cancel, caption, image"() {
+    await writeFile(fileIn("twice.devnote"), "");
+    const { app, window, problems } = await launch("twice.devnote");
+    const frame = await editorFrame(window, "input.title");
+    const count = async () => drawn(await readNote("twice.devnote")).length;
+
+    // Cancel on a new diagram leaves nothing behind.
+    await frame.getByText("+ Diagram").click();
+    await frame.locator(canvas).waitFor();
+    await drawBox(window, frame, "r", 250, 200);
+    await frame.getByText("Cancel").click();
+    await until(async () => (await frame.locator(".block").count()) === 0, "new diagram removed");
+
+    await frame.getByText("+ Diagram").click();
+    await frame.locator(canvas).waitFor();
+    await drawBox(window, frame, "r", 250, 200);
+    await frame.getByText("Done").click();
+    await preview(frame).waitFor();
+    await save(window);
+    assert.equal(await count(), 1);
+    const first = JSON.stringify((await readNote("twice.devnote")).blocks);
+
+    // Saved half way, then cancelled: the drawing goes back to how it was.
+    await openDiagram(frame);
+    await drawBox(window, frame, "o", 500, 200);
+    await save(window);
+    assert.equal(await count(), 2);
+    await drawBox(window, frame, "d", 250, 380);
+    await frame.getByText("Cancel").click();
+    await save(window);
+    assert.equal(JSON.stringify((await readNote("twice.devnote")).blocks), first);
+
+    await openDiagram(frame);
+    await drawBox(window, frame, "o", 500, 200);
+    await app.evaluate(({ clipboard, nativeImage }) => {
+      const pixels = Buffer.alloc(64 * 64 * 4, 200);
+      clipboard.writeImage(nativeImage.createFromBitmap(pixels, { width: 64, height: 64 }));
+    });
+    await window.keyboard.press("Control+v");
+    await window.waitForTimeout(1500);
+    await frame.getByText("Done").click();
+    await frame.getByLabel("Caption").fill("How it fits together");
+    await save(window);
+    const [block] = (await readNote("twice.devnote")).blocks;
+    assert.equal(await count(), 3);
+    assert.equal(block.caption, "How it fits together");
+    assert.equal(Object.keys(block.data.files).length, 1, "the image is in the file");
+    await until(async () => preview(frame).evaluate((image) => image.naturalWidth > 100), "preview drawn");
+    await window.screenshot({ path: path.join(shots, "twice.png") });
+    assert.deepEqual(problems, [], "nothing was blocked");
+    await app.close();
+  },
+
+  async "keep what this version does not know"() {
+    const note = JSON.parse(example);
+    note.tags = ["auth"];
+    note.blocks[0].colour = "red";
+    note.blocks.splice(1, 0, { id: "t", type: "table", rows: [["1"]] });
+    note.blocks.push({ id: "m", type: "diagram", engine: "other", data: { a: 1 } });
+    await writeFile(fileIn("unknown.devnote"), JSON.stringify(note, null, 2));
+    const { app, window } = await launch("unknown.devnote");
+    const frame = await editorFrame(window, "textarea");
+    assert.equal(await frame.getByText("can't show this block").count(), 2);
+    await frame.locator("textarea").fill("changed");
+    await save(window);
+    note.blocks[0].content = ["changed"];
+    assert.equal(await readFile(fileIn("unknown.devnote"), "utf8"), JSON.stringify(note, null, 2));
+    await app.close();
+  },
+
+  async "a file that breaks and is repaired while open"() {
+    await writeFile(fileIn("merge.devnote"), example);
+    const { app, window } = await launch("merge.devnote");
+    await editorFrame(window, "textarea");
+    const conflict = `<<<<<<< HEAD\n${example}`;
+    await writeFile(fileIn("merge.devnote"), conflict);
+    await editorFrame(window, "#open");
+    assert.equal(await readFile(fileIn("merge.devnote"), "utf8"), conflict);
+    await writeFile(fileIn("merge.devnote"), example.replace("Login flow", "Repaired"));
+    const frame = await editorFrame(window, "textarea");
+    assert.equal(await frame.locator("input.title").inputValue(), "Repaired");
+    await app.close();
+  },
+
+  async "typing during automatic saves loses nothing"() {
+    await writeFile(fileIn("auto.devnote"), example.trimEnd());
+    await setSettings({ "files.autoSave": "afterDelay", "files.autoSaveDelay": 100, "files.insertFinalNewline": true });
+    const { app, window } = await launch("auto.devnote");
+    const frame = await editorFrame(window, "textarea");
+    await frame.locator("textarea").click();
+    await window.keyboard.press("Control+End");
+    const words = "The quick brown fox jumps over the lazy dog. ".repeat(4);
+    await window.keyboard.type(words, { delay: 35 });
+    const expected = `Check the clock on the server.${words}`;
+    assert.equal((await frame.locator("textarea").inputValue()).split("\n")[1], expected);
+    await until(async () => (await readNote("auto.devnote")).blocks[0].content[1] === expected, "all saved");
+    await app.close();
+    await setSettings({});
+  },
+
+  async "a large note stays quick"() {
+    const shape = (n) => ({
+      id: `s${n}`, type: "rectangle", x: (n % 20) * 60, y: Math.floor(n / 20) * 60, width: 50, height: 40,
+      angle: 0, strokeColor: "#1e1e1e", backgroundColor: "transparent", fillStyle: "solid", strokeWidth: 2,
+      strokeStyle: "solid", roughness: 1, opacity: 100, groupIds: [], frameId: null, index: null, roundness: null,
+      seed: n, version: 1, versionNonce: n, isDeleted: false, boundElements: null, updated: 1, link: null, locked: false,
+    });
+    const answer = (await readFile(path.join(root, "test/e2e/ai-answer.md"), "utf8")).split("\n");
+    const blocks = Array.from({ length: 600 }, (_, n) => {
+      const id = `b${n}`;
+      if (n % 60 === 59) {
+        const elements = Array.from({ length: 200 }, (_, index) => shape(index));
+        return { id, type: "diagram", engine: "excalidraw", data: { type: "excalidraw", version: 2, elements, appState: {}, files: {} } };
+      }
+      return n % 2 ? { id, type: "markdown", content: answer } : { id, type: "text", content: [`Note ${n}`] };
+    });
+    // A pasted screenshot of about 5 MB.
+    blocks[59].data.files.f = { id: "f", mimeType: "image/png", dataURL: `data:image/png;base64,${"A".repeat(5_000_000)}` };
+    const source = `${JSON.stringify({ type: "devnote", version: 1, blocks }, null, 2)}\n`;
+    await writeFile(fileIn("large.devnote"), source);
+    const { app, window } = await launch("large.devnote");
+    let start = Date.now();
+    const frame = await editorFrame(window, "textarea");
+    const opened = Date.now() - start;
+    await frame.locator("textarea").first().click();
+    await frame.evaluate(() => {
+      window.slowest = 0;
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) window.slowest = Math.max(window.slowest, entry.duration);
+      }).observe({ type: "event", durationThreshold: 16 });
+    });
+    await window.keyboard.type("quick typing here", { delay: 60 });
+    start = Date.now();
+    await window.keyboard.press("Control+s");
+    const isSaved = async () =>
+      /quick typing here/.test((await readNote("large.devnote").catch(() => undefined))?.blocks[0].content[0]);
+    await until(isSaved, "typing saved");
+    const saved = Date.now() - start;
+    const slowest = await frame.evaluate(() => window.slowest);
+    console.log(`      ${(source.length / 1e6).toFixed(1)} MB: opened ${opened} ms, slowest key ${slowest} ms, saved ${saved} ms`);
+    assert.ok(slowest < 200, "typing keeps up");
+    assert.ok(saved < 3000, "saving is quick");
     await app.close();
   },
 

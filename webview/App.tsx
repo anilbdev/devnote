@@ -2,13 +2,14 @@ import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   type Block,
   type Devnote,
-  type DiagramBlock,
+  type DiagramBlock as DiagramBlockData,
   isValidBlock,
   type MarkdownBlock as MarkdownBlockData,
   type TextBlock as TextBlockData,
 } from "../src/format";
 import type { FromPage, ToPage } from "../src/messages";
-import { applyOperation, type Operation } from "../src/operations";
+import { applyOperation, type Operation, type Scene } from "../src/operations";
+import { DiagramBlock } from "./DiagramBlock";
 import { MarkdownBlock } from "./MarkdownBlock";
 import { Outbox } from "./outbox";
 import { TextBlock } from "./TextBlock";
@@ -36,7 +37,8 @@ type Shown = {
 
 export function App() {
   const [shown, setShown] = useState<Shown>();
-  const [openDiagram, setOpenDiagram] = useState<string>();
+  /** The diagram being drawn, with what Cancel should bring back. */
+  const [openDiagram, setOpenDiagram] = useState<{ id: string; before: Scene; isNew: boolean }>();
   const [newBlock, setNewBlock] = useState<string>();
   /** The markdown block whose source is showing. */
   const [editing, setEditing] = useState<string>();
@@ -72,11 +74,15 @@ export function App() {
     const onKey = (event: KeyboardEvent) => {
       if (!event.ctrlKey && !event.metaKey) return;
       const key = event.key.toLowerCase();
-      if (key !== "z" && key !== "y") return;
-      // VS Code would also undo when it sees these keys, so they stop here.
+      const isUndo = key === "z" || key === "y";
+      // VS Code acts on every key that gets past this page. Excalidraw has its own undo
+      // and shortcuts, which have already run, so VS Code must not act on those too.
+      if (drawing.current) {
+        if (isUndo || event.defaultPrevented) event.stopPropagation();
+        return;
+      }
+      if (!isUndo) return;
       event.stopPropagation();
-      // Excalidraw has its own undo, which has already run.
-      if (drawing.current) return;
       event.preventDefault();
       vscode.postMessage({ type: key === "y" || event.shiftKey ? "redo" : "undo" });
     };
@@ -85,7 +91,9 @@ export function App() {
       if (event.ctrlKey || event.metaKey) outbox.sendPending();
     };
     const onLeave = () => outbox.sendPending();
-    const onScroll = () => vscode.setState({ scroll: window.scrollY });
+    const onScroll = () => {
+      if (!drawing.current) vscode.setState({ scroll: window.scrollY });
+    };
     window.addEventListener("message", onMessage);
     document.addEventListener("keydown", onKey);
     document.addEventListener("keydown", onShortcut, true);
@@ -148,33 +156,51 @@ export function App() {
     if (newBlock) page.current?.querySelector(".block.new")?.scrollIntoView({ block: "nearest" });
   }, [newBlock]);
 
-  const loaded = shown !== undefined;
-  useEffect(() => {
-    // VS Code reloads the page when its tab is shown again.
-    if (loaded) window.scrollTo(0, vscode.getState()?.scroll ?? 0);
-  }, [loaded]);
-
   const diagram = shown?.doc.blocks.find(
-    (block): block is DiagramBlock => openDiagram !== undefined && block.id === openDiagram,
+    (block): block is DiagramBlockData => openDiagram !== undefined && block.id === openDiagram.id,
   );
   drawing.current = diagram !== undefined;
+
+  const showsPage = shown !== undefined && !diagram;
+  useEffect(() => {
+    // Coming back from a drawing, or from another tab, which makes VS Code reload the page.
+    if (showsPage) window.scrollTo(0, vscode.getState()?.scroll ?? 0);
+  }, [showsPage]);
 
   if (!shown) return null;
   const { doc, readOnly, revision } = shown;
 
-  if (diagram) {
+  if (openDiagram && diagram) {
+    const { id, before, isNew } = openDiagram;
+    // Drawing goes into the file as it happens, like typing does, so that saving or
+    // switching tabs never loses it. Cancel puts back what was there before.
+    const done = () => {
+      outbox.sendPending();
+      setOpenDiagram(undefined);
+    };
+    const cancel = () => {
+      outbox.sendPending();
+      if (isNew) perform({ type: "delete", id });
+      else perform({ type: "setDrawing", id, data: before });
+      setOpenDiagram(undefined);
+    };
     return (
       <div className="drawing">
         <header>
-          <button
-            type="button"
-            onClick={() => {
-              outbox.sendPending();
-              setOpenDiagram(undefined);
-            }}
-          >
-            ← Back to note
-          </button>
+          {readOnly ? (
+            <button type="button" className="primary" onClick={done}>
+              Back to note
+            </button>
+          ) : (
+            <>
+              <button type="button" className="primary" onClick={done}>
+                Done
+              </button>
+              <button type="button" onClick={cancel}>
+                Cancel
+              </button>
+            </>
+          )}
         </header>
         <main>
           <Suspense fallback={<p>Loading…</p>}>
@@ -186,7 +212,8 @@ export function App() {
                 outbox.queue(diagram.id, () => {
                   const scene = take();
                   if (!scene) return undefined;
-                  const operation: Operation = { type: "setScene", id: diagram.id, scene };
+                  const data = { ...diagram.data, ...scene };
+                  const operation: Operation = { type: "setDrawing", id: diagram.id, data };
                   showChange(operation);
                   return operation;
                 })
@@ -206,6 +233,7 @@ export function App() {
         : { id, type: kind, content: [""] };
     setNewBlock(id);
     if (kind === "markdown") setEditing(id);
+    if (kind === "diagram") setOpenDiagram({ id, before: {}, isNew: true });
     perform({ type: "insert", block, after });
   };
 
@@ -240,17 +268,16 @@ export function App() {
         );
       }
       if (block.type === "diagram" && block.engine === "excalidraw") {
-        const { caption, data } = block as DiagramBlock;
-        const shapes = Array.isArray(data.elements) ? data.elements.length : 0;
+        const diagramBlock = block as DiagramBlockData;
         return (
-          <div className="card">
-            <span>
-              {caption || "Diagram"} ({shapes === 1 ? "1 shape" : `${shapes} shapes`})
-            </span>
-            <button type="button" onClick={() => setOpenDiagram(block.id)}>
-              Open diagram
-            </button>
-          </div>
+          <DiagramBlock
+            block={diagramBlock}
+            readOnly={readOnly}
+            onOpen={() => setOpenDiagram({ id: block.id, before: diagramBlock.data, isNew: false })}
+            onCaption={(caption) =>
+              type(`${block.id} caption`, { type: "setCaption", id: block.id, caption })
+            }
+          />
         );
       }
     }

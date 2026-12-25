@@ -17,7 +17,12 @@ button {
   cursor: pointer;
 }
 
-button:hover:enabled {
+button.primary {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+
+button:not(.primary):hover:enabled {
   background: var(--vscode-button-secondaryHoverBackground);
 }
 
@@ -120,6 +125,51 @@ button:disabled {
   opacity: 1;
 }
 
+.diagram {
+  margin: 0;
+}
+
+button.preview {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 90px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--vscode-widget-border, var(--vscode-input-border, #8884));
+  background: transparent;
+  color: var(--vscode-descriptionForeground);
+}
+
+button.preview:hover:enabled {
+  border-color: var(--vscode-focusBorder);
+  background: transparent;
+}
+
+.preview img {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+  margin: 0 auto;
+}
+
+.caption,
+figcaption {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 4px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--vscode-descriptionForeground);
+  font: inherit;
+  text-align: center;
+}
+
+/* Items saved to Excalidraw's library would be lost when the tab closes. */
+.excalidraw .default-sidebar-trigger {
+  display: none;
+}
+
 .drawing {
   display: flex;
   flex-direction: column;
@@ -127,6 +177,8 @@ button:disabled {
 }
 
 .drawing header {
+  display: flex;
+  gap: 6px;
   padding: 6px 10px;
 }
 

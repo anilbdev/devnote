@@ -9,7 +9,9 @@ export type Scene = { [key: string]: unknown };
 export type Operation =
   | { type: "setTitle"; title: string }
   | { type: "setContent"; id: string; content: string[] }
-  | { type: "setScene"; id: string; scene: Scene }
+  | { type: "setCaption"; id: string; caption: string }
+  /** Replaces all of the drawing. */
+  | { type: "setDrawing"; id: string; data: Scene }
   /** `after` is the id of the block above, or null for the top of the page. */
   | { type: "insert"; block: Block; after: string | null }
   | { type: "move"; id: string; by: -1 | 1 }
@@ -41,9 +43,13 @@ export function applyOperation(doc: Devnote, operation: Operation): Devnote {
   switch (operation.type) {
     case "setContent":
       return { ...doc, blocks: blocks.with(index, { ...block, content: operation.content }) };
-    case "setScene": {
-      const data = { ...(block.data as Scene), ...operation.scene };
-      return { ...doc, blocks: blocks.with(index, { ...block, data }) };
+    case "setDrawing":
+      return { ...doc, blocks: blocks.with(index, { ...block, data: operation.data }) };
+    case "setCaption": {
+      const { data, caption: _old, ...rest } = block;
+      // An empty caption is left out of the file.
+      const caption = operation.caption === "" ? {} : { caption: operation.caption };
+      return { ...doc, blocks: blocks.with(index, { ...rest, ...caption, data }) };
     }
     case "move": {
       const to = index + operation.by;

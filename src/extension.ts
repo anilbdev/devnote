@@ -46,6 +46,18 @@ class DevnoteEditorProvider implements vscode.CustomTextEditorProvider {
     /** Edits are applied one at a time, each based on the result of the last. */
     let edits: Promise<unknown> = Promise.resolve();
 
+    /** Whether the page already has this text, give or take spacing changed by a formatter. */
+    const isShown = (text: string) => {
+      if (text === shownText) return true;
+      if (shownText === undefined) return false;
+      const before = parseDevnote(shownText);
+      const after = parseDevnote(text);
+      if (after.status !== "ok" || before.status !== "ok") return false;
+      if (serializeDevnote(before.doc) !== serializeDevnote(after.doc)) return false;
+      shownText = text;
+      return true;
+    };
+
     const send = (message: ToPage) => webview.postMessage(message);
 
     const show = () => {
@@ -85,6 +97,7 @@ class DevnoteEditorProvider implements vscode.CustomTextEditorProvider {
         change.set(document.uri, [edit]);
         if (!(await vscode.workspace.applyEdit(change))) {
           vscode.window.showErrorMessage("Devnote could not update the file with your last change.");
+          show();
         }
       });
     };
@@ -121,10 +134,11 @@ class DevnoteEditorProvider implements vscode.CustomTextEditorProvider {
         }
       }),
       vscode.workspace.onDidChangeTextDocument((event) => {
-        if (event.document === document && document.getText() !== shownText) show();
+        if (event.document === document && !isShown(document.getText())) show();
       }),
       vscode.workspace.onWillSaveTextDocument((event) => {
-        if (event.document !== document || showingError) return;
+        // A hidden page has already sent everything, and is no longer running.
+        if (event.document !== document || showingError || !panel.visible) return;
         event.waitUntil(
           flush().then(async (operations) => {
             await edits;

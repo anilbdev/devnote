@@ -30,11 +30,21 @@ describe("applyOperation", () => {
     expect(after.blocks[0]).toEqual({ id: "a", type: "text", content: ["1", "2"], colour: "red" });
   });
 
-  it("changes a drawing and keeps the caption and unknown data", () => {
-    const doc = note();
-    doc.blocks = [{ id: "d", type: "diagram", engine: "excalidraw", caption: "C", data: { x: 1 } }];
-    const after = applyOperation(doc, { type: "setScene", id: "d", scene: { elements: [] } });
-    expect(after.blocks[0]).toMatchObject({ caption: "C", data: { x: 1, elements: [] } });
+  describe("on a diagram", () => {
+    const drawing = { id: "d", type: "diagram", engine: "excalidraw", caption: "C", data: { x: 1 } };
+    const doc = { ...note(), blocks: [drawing] };
+
+    it("replaces the drawing and keeps the rest", () => {
+      const after = applyOperation(doc, { type: "setDrawing", id: "d", data: { elements: [] } });
+      expect(after.blocks[0]).toEqual({ ...drawing, data: { elements: [] } });
+    });
+
+    it("changes the caption and leaves out an empty one", () => {
+      const renamed = applyOperation(doc, { type: "setCaption", id: "d", caption: "New" });
+      expect(renamed.blocks[0]).toEqual({ ...drawing, caption: "New" });
+      const cleared = applyOperation(doc, { type: "setCaption", id: "d", caption: "" });
+      expect(cleared.blocks[0]).not.toHaveProperty("caption");
+    });
   });
 
   it("puts the title before the blocks and leaves out an empty one", () => {

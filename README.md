@@ -2,7 +2,7 @@
 
 A note file for developers: plain text, markdown and diagrams in one `.devnote` file, edited in VS Code.
 
-**Status:** early proof of concept. You can write text and markdown, paste an AI answer as one markdown block, and open diagrams from the page. Diagram previews come next.
+**Status:** early proof of concept, ready to try on real notes. Text, markdown and diagram blocks all work.
 
 ## The format
 
