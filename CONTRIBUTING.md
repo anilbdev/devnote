@@ -25,15 +25,19 @@ For `test:e2e`, set `VSCODE_PATH` to the VS Code program itself (the Electron bi
 
 How the code fits together, and the rules it must keep, are in [AGENTS.md](AGENTS.md). They apply to people as well. The file format is described in [docs/format.md](docs/format.md).
 
+## Pull requests
+
+Every change to `main` goes through a pull request, and only @anilbdev approves and merges. Nobody pushes to `main` directly. The GitHub rules for this are kept in [.github/main-ruleset.json](.github/main-ruleset.json), which can be imported under **Settings > Rules > Rulesets**.
+
 ## Release
 
 1. Move the changes in [CHANGELOG.md](CHANGELOG.md) under the new version, with today's date.
 2. Set the version: `npm version --no-git-tag-version 0.7.0`.
 3. Run `npm run typecheck`, `npm test` and `npm run test:e2e`.
 4. Run `npm run package`, install the `.vsix` with **Extensions: Install from VSIX**, and try it.
-5. Commit, tag the commit `v0.7.0` and push.
+5. Open a pull request. Once it is merged, tag the merged commit on `main` as `v0.7.0` and push the tag.
 6. Upload the `.vsix` on the [publisher page](https://marketplace.visualstudio.com/manage).
 
-The Marketplace shows `README.md` and `CHANGELOG.md` from the package. Their pictures are loaded from this repository's `main` branch, so push before you publish, and use PNG because SVG is refused. A version number can be published only once, and the extension's ID (`anilbdev.kurukkan-notes`) can never change.
+The Marketplace shows `README.md` and `CHANGELOG.md` from the package. Their pictures are loaded from this repository's `main` branch, so merge before you publish, and use PNG because SVG is refused. A version number can be published only once, and the extension's ID (`anilbdev.kurukkan-notes`) can never change.
 
 If the build stops because a package has no licence file, add its licence text to `licenses/` and `scripts/notices.mjs`.
