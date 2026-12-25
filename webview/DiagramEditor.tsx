@@ -3,6 +3,7 @@ import { Excalidraw, restore, serializeAsJSON } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useEffect, useRef } from "react";
 import type { Scene } from "../src/operations";
+import { isLightTheme } from "./theme";
 
 const USER_INPUT = ["pointerdown", "keydown", "paste", "drop"] as const;
 
@@ -51,7 +52,7 @@ export default function DiagramEditor({ scene, readOnly, onChange }: Props) {
       }}
       initialData={{ ...restore(scene, null, null), scrollToContent: true }}
       viewModeEnabled={readOnly}
-      theme={document.body.classList.contains("vscode-light") ? "light" : "dark"}
+      theme={isLightTheme() ? "light" : "dark"}
       onChange={() => {
         if (!readOnly) onChange(take);
       }}

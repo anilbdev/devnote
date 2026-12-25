@@ -39,8 +39,7 @@ button:disabled {
 }
 
 .notice,
-.card,
-.source {
+.card {
   border: 1px solid var(--vscode-widget-border, var(--vscode-input-border, #8884));
   border-radius: 4px;
   padding: 10px 12px;
@@ -63,8 +62,9 @@ button:disabled {
   position: relative;
 }
 
-.text,
-.source {
+.text {
+  field-sizing: content;
+  resize: none;
   display: block;
   box-sizing: border-box;
   width: 100%;
@@ -77,8 +77,6 @@ button:disabled {
 }
 
 .text {
-  field-sizing: content;
-  resize: none;
   padding: 10px 12px;
   border: 1px solid transparent;
   border-radius: 4px;
@@ -135,4 +133,152 @@ button:disabled {
 .drawing main {
   flex: 1;
   min-height: 0;
+}
+
+.markdown {
+  padding: 2px 12px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.markdown.editable:hover {
+  border-color: var(--vscode-widget-border, var(--vscode-input-border, #8884));
+}
+
+.markdown .empty {
+  opacity: 0.6;
+}
+
+.markdown h1,
+.markdown h2,
+.markdown h3,
+.markdown h4 {
+  margin: 1.2em 0 0.5em;
+  line-height: 1.25;
+}
+
+.markdown a {
+  color: var(--vscode-textLink-foreground);
+}
+
+.markdown img {
+  max-width: 100%;
+}
+
+.markdown blockquote {
+  margin: 0.8em 0;
+  padding: 0 12px;
+  border-left: 3px solid var(--vscode-textBlockQuote-border);
+  background: var(--vscode-textBlockQuote-background);
+}
+
+.markdown table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.markdown th,
+.markdown td {
+  padding: 5px 10px;
+  border: 1px solid var(--vscode-widget-border, #8886);
+  text-align: left;
+}
+
+.markdown code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--vscode-textCodeBlock-background);
+  color: inherit;
+  font-family: var(--vscode-editor-font-family);
+  font-size: var(--vscode-editor-font-size);
+}
+
+.markdown pre {
+  overflow-x: auto;
+  padding: 10px 12px;
+  border-radius: 4px;
+  background: var(--vscode-textCodeBlock-background);
+}
+
+.markdown pre code {
+  padding: 0;
+  background: none;
+  overflow-wrap: normal;
+}
+
+/* VS Code does not share its code colours with pages, so these are close matches. */
+body {
+  --code-comment: #6a9955;
+  --code-keyword: #569cd6;
+  --code-string: #ce9178;
+  --code-number: #b5cea8;
+  --code-title: #dcdcaa;
+  --code-type: #4ec9b0;
+  --code-name: #9cdcfe;
+}
+
+body.vscode-light,
+body.vscode-high-contrast-light {
+  --code-comment: #008000;
+  --code-keyword: #0000ff;
+  --code-string: #a31515;
+  --code-number: #098658;
+  --code-title: #795e26;
+  --code-type: #267f99;
+  --code-name: #001080;
+}
+
+.hljs-comment,
+.hljs-quote {
+  color: var(--code-comment);
+}
+
+.hljs-keyword,
+.hljs-literal,
+.hljs-meta,
+.hljs-name,
+.hljs-selector-tag {
+  color: var(--code-keyword);
+}
+
+.hljs-string,
+.hljs-regexp,
+.hljs-addition {
+  color: var(--code-string);
+}
+
+.hljs-number,
+.hljs-symbol,
+.hljs-bullet {
+  color: var(--code-number);
+}
+
+.hljs-title,
+.hljs-section {
+  color: var(--code-title);
+}
+
+.hljs-type,
+.hljs-built_in,
+.hljs-title.class_ {
+  color: var(--code-type);
+}
+
+.hljs-attr,
+.hljs-attribute,
+.hljs-property,
+.hljs-params,
+.hljs-variable {
+  color: var(--code-name);
+}
+
+.hljs-emphasis {
+  font-style: italic;
+}
+
+.hljs-strong {
+  font-weight: 700;
 }

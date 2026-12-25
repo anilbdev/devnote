@@ -182,6 +182,59 @@ const tests = {
     await app.close();
   },
 
+  async "paste an AI answer as one markdown block"() {
+    await writeFile(fileIn("paste.devnote"), "");
+    const { app, window, problems } = await launch("paste.devnote");
+    const frame = await editorFrame(window, "input.title");
+    const answer = await readFile(path.join(root, "test/e2e/ai-answer.md"), "utf8");
+    await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), answer);
+    await frame.locator("#root").click({ position: { x: 300, y: 400 } });
+    await window.keyboard.press("Control+v");
+    const markdown = frame.locator(".markdown");
+    await markdown.waitFor();
+    await save(window);
+    let { blocks } = await readNote("paste.devnote");
+    assert.equal(blocks.length, 1);
+    assert.equal(blocks[0].type, "markdown");
+    assert.equal(blocks[0].content.join("\n"), answer.trimEnd());
+    assert.ok((await frame.locator(".hljs-keyword").count()) > 5, "code is highlighted");
+    assert.equal(await frame.locator(".markdown table").count(), 1);
+    assert.equal(await frame.locator(".markdown script, .markdown img").count(), 0);
+    assert.equal(await frame.evaluate(() => window.hacked), undefined, "no scripts ran");
+    assert.deepEqual(problems, [], "nothing even tried to load");
+    await frame.evaluate(() => window.scrollTo(0, 0));
+    await window.screenshot({ path: path.join(shots, "markdown.png") });
+
+    // Click to edit, then click a button further down: it must still get the click.
+    await markdown.click({ position: { x: 200, y: 30 } });
+    const source = frame.getByLabel("Markdown source");
+    await source.waitFor();
+    await window.keyboard.press("Control+Home");
+    await window.keyboard.type("Edited. ");
+    await frame.locator(".add.always").getByText("+ Text").click();
+    await until(async () => (await source.count()) === 0, "source closes");
+    await until(async () => (await frame.getByLabel("Text block").count()) === 1, "click got through");
+    assert.match(await markdown.innerText(), /^Edited\. /);
+
+    // Pasting while typing in a text block stays in that block.
+    await app.evaluate(({ clipboard }) => clipboard.writeText("a **b**"));
+    await window.keyboard.press("Control+v");
+    await save(window);
+    ({ blocks } = await readNote("paste.devnote"));
+    assert.deepEqual(blocks.map((block) => block.type), ["markdown", "text"]);
+    assert.deepEqual(blocks[1].content, ["a **b**"]);
+    assert.match(blocks[0].content[0], /^Edited\. /);
+
+    // The move button works while the source is open, and Escape closes it.
+    await markdown.click({ position: { x: 200, y: 30 } });
+    await source.waitFor();
+    await frame.locator(".block", { has: source }).getByLabel("Move down").click();
+    await save(window);
+    ({ blocks } = await readNote("paste.devnote"));
+    assert.deepEqual(blocks.map((block) => block.type), ["text", "markdown"]);
+    await app.close();
+  },
+
   async "typing survives an immediate switch to another tab"() {
     await writeFile(fileIn("switch.devnote"), example);
     const { app, window } = await launch("switch.devnote");

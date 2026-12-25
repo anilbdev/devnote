@@ -4,11 +4,12 @@ import {
   type Devnote,
   type DiagramBlock,
   isValidBlock,
-  type MarkdownBlock,
+  type MarkdownBlock as MarkdownBlockData,
   type TextBlock as TextBlockData,
 } from "../src/format";
 import type { FromPage, ToPage } from "../src/messages";
 import { applyOperation, type Operation } from "../src/operations";
+import { MarkdownBlock } from "./MarkdownBlock";
 import { Outbox } from "./outbox";
 import { TextBlock } from "./TextBlock";
 
@@ -24,6 +25,8 @@ declare function acquireVsCodeApi(): {
 const vscode = acquireVsCodeApi();
 const outbox = new Outbox((operations) => vscode.postMessage({ type: "edit", operations }));
 
+type Kind = "text" | "markdown" | "diagram";
+
 type Shown = {
   doc: Devnote;
   readOnly: boolean;
@@ -35,7 +38,10 @@ export function App() {
   const [shown, setShown] = useState<Shown>();
   const [openDiagram, setOpenDiagram] = useState<string>();
   const [newBlock, setNewBlock] = useState<string>();
+  /** The markdown block whose source is showing. */
+  const [editing, setEditing] = useState<string>();
   const drawing = useRef(false);
+  const pointerDown = useRef(false);
 
   const showChange = (operation: Operation) =>
     setShown((last) => last && { ...last, doc: applyOperation(last.doc, operation) });
@@ -95,6 +101,53 @@ export function App() {
     };
   }, []);
 
+  // Closing a source changes the height of the page. During a click that would move
+  // the thing being clicked away from the pointer, so it waits for the click to end.
+  const stopEditing = (id: string) => {
+    const close = () => setEditing((last) => (last === id ? undefined : last));
+    if (pointerDown.current) window.addEventListener("pointerup", () => setTimeout(close), { once: true });
+    else close();
+  };
+
+  useEffect(() => {
+    const onDown = () => {
+      pointerDown.current = true;
+    };
+    const onUp = () => {
+      pointerDown.current = false;
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("pointerup", onUp, true);
+    window.addEventListener("pointercancel", onUp, true);
+    return () => {
+      window.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("pointerup", onUp, true);
+      window.removeEventListener("pointercancel", onUp, true);
+    };
+  }, []);
+
+  // Pasting outside a text field adds the whole text as one markdown block.
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      if (!shown || shown.readOnly || drawing.current) return;
+      if ((event.target as Element).closest?.("textarea, input")) return;
+      const text = event.clipboardData?.getData("text/plain") ?? "";
+      if (text.trim() === "") return;
+      event.preventDefault();
+      const id = crypto.randomUUID();
+      const block = { id, type: "markdown", content: text.trimEnd().split(/\r\n|\r|\n/) };
+      setNewBlock(id);
+      perform({ type: "insert", block, after: shown.doc.blocks.at(-1)?.id ?? null });
+    };
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  });
+
+  const page = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (newBlock) page.current?.querySelector(".block.new")?.scrollIntoView({ block: "nearest" });
+  }, [newBlock]);
+
   const loaded = shown !== undefined;
   useEffect(() => {
     // VS Code reloads the page when its tab is shown again.
@@ -145,13 +198,14 @@ export function App() {
     );
   }
 
-  const add = (kind: "text" | "diagram", after: string | null) => {
+  const add = (kind: Kind, after: string | null) => {
     const id = crypto.randomUUID();
     const block: Block =
-      kind === "text"
-        ? { id, type: "text", content: [""] }
-        : { id, type: "diagram", engine: "excalidraw", data: {} };
+      kind === "diagram"
+        ? { id, type: kind, engine: "excalidraw", data: {} }
+        : { id, type: kind, content: [""] };
     setNewBlock(id);
+    if (kind === "markdown") setEditing(id);
     perform({ type: "insert", block, after });
   };
 
@@ -160,6 +214,8 @@ export function App() {
       if (block.type === "text") {
         return (
           <TextBlock
+            label="Text block"
+            placeholder="Type here"
             content={(block as TextBlockData).content}
             readOnly={readOnly}
             autoFocus={block.id === newBlock}
@@ -170,7 +226,18 @@ export function App() {
         );
       }
       if (block.type === "markdown") {
-        return <pre className="source">{(block as MarkdownBlock).content.join("\n")}</pre>;
+        return (
+          <MarkdownBlock
+            content={(block as MarkdownBlockData).content}
+            readOnly={readOnly}
+            editing={block.id === editing}
+            onEdit={() => setEditing(block.id)}
+            onDone={() => setEditing(undefined)}
+            onChange={(content) =>
+              type(block.id, { type: "setContent", id: block.id, content })
+            }
+          />
+        );
       }
       if (block.type === "diagram" && block.engine === "excalidraw") {
         const { caption, data } = block as DiagramBlock;
@@ -191,7 +258,7 @@ export function App() {
   };
 
   return (
-    <main className="page">
+    <main className="page" ref={page}>
       {readOnly && (
         <p className="notice">
           This note was made with a newer version of Devnote, so you can read it but not change it.
@@ -211,7 +278,15 @@ export function App() {
         return (
           // Blocks in newer files may have no id.
           <Fragment key={block?.id ?? index}>
-            <section className="block">
+            <section
+              className={block?.id !== undefined && block.id === newBlock ? "block new" : "block"}
+              onBlur={(event) => {
+                // Still in this block, or the whole window lost focus: keep the source open.
+                if (event.currentTarget.contains(event.relatedTarget)) return;
+                if (event.target === document.activeElement) return;
+                stopEditing(block.id);
+              }}
+            >
               {body(block)}
               {!readOnly && (
                 <div className="tools">
@@ -256,11 +331,14 @@ export function App() {
 }
 
 /** Between blocks it appears on hover. At the end of the page it always shows. */
-function AddBlock({ always, onAdd }: { always?: boolean; onAdd(kind: "text" | "diagram"): void }) {
+function AddBlock({ always, onAdd }: { always?: boolean; onAdd(kind: Kind): void }) {
   return (
     <div className={always ? "add always" : "add"}>
       <button type="button" onClick={() => onAdd("text")}>
         + Text
+      </button>
+      <button type="button" onClick={() => onAdd("markdown")}>
+        + Markdown
       </button>
       <button type="button" onClick={() => onAdd("diagram")}>
         + Diagram

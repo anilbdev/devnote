@@ -2,7 +2,7 @@
 
 A note file for developers: plain text, markdown and diagrams in one `.devnote` file, edited in VS Code.
 
-**Status:** early proof of concept. You can write text blocks, draw diagrams, and add, move, delete and undo. Markdown blocks show as plain source for now; rendering comes next.
+**Status:** early proof of concept. You can write text and markdown, paste an AI answer as one markdown block, and open diagrams from the page. Diagram previews come next.
 
 ## The format
 
@@ -16,7 +16,7 @@ A `.devnote` file is JSON with an ordered list of blocks. See [examples/login-fl
 
 ```sh
 npm install
-npm test            # file format and note changes
+npm test            # format, note changes and markdown
 npm run typecheck
 npm run package     # makes an installable .vsix file
 ```
