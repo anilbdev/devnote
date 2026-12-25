@@ -1,0 +1,63 @@
+# Change log
+
+What changed in each version, newest first. The layout follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers follow [Semantic Versioning](https://semver.org).
+
+## [0.6.0] - Unreleased
+
+The first version prepared for the VS Code Marketplace.
+
+### Added
+
+- Icon, screenshots, MIT licence and third-party licence notices.
+- Works in folders you have not marked as trusted, because nothing in a note can run.
+
+### Changed
+
+- The extension is called Devnote Canvas. Notes still end in `.devnote`.
+
+### Removed
+
+- The Liberation Sans font, which Excalidraw does not offer for drawing.
+
+## [0.5.0] - 2026-12-25
+
+### Changed
+
+- Long notes open and respond much faster. Only blocks near the window are drawn, and typing redraws only the block being typed in.
+- Pictures pasted into diagrams are stored as WebP, at most 1440 pixels on the longest side. Pictures already in a note stay as they are.
+- Coming back to a note returns to the same block.
+
+## [0.4.0] - 2026-12-25
+
+### Added
+
+- Numbered and bullet lists, bold, italic and strikethrough in text blocks. Notes that use them are saved as format version 2, which older versions open as read-only.
+- A Preview button on markdown blocks.
+
+### Fixed
+
+- Pasted markdown shows rendered at once instead of staying as source.
+- An answer wrapped in one big markdown code block is rendered.
+
+## [0.3.0] - 2026-12-25
+
+### Added
+
+- Diagram previews on the page, and captions.
+
+### Fixed
+
+- Typing just before saving or switching tabs is never lost.
+- Broken files are shown as an error and never overwritten.
+
+## [0.2.0] - 2026-12-25
+
+### Added
+
+- Markdown blocks with highlighted code. Pasting on the page adds one markdown block.
+
+## [0.1.0] - 2026-12-25
+
+### Added
+
+- Notes with text and diagram blocks: add, move, delete, undo and save.

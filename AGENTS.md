@@ -1,0 +1,58 @@
+# Notes for coding agents
+
+Devnote Canvas is a VS Code extension that edits `.devnote` files: one JSON file holding text, markdown and Excalidraw diagram blocks. Read [CONTRIBUTING.md](CONTRIBUTING.md) for the commands and [docs/format.md](docs/format.md) for the format.
+
+## Rules that must hold
+
+- **A note is one file.** Pictures stay inside it. Do not move anything into separate files without the owner's agreement.
+- **Never lose or damage a note.** Broken files and files from a newer format version are never written. Unknown fields and block types are kept. Opening a note must not change it.
+- **Speed matters.** Typing in a note with thousands of blocks must stay instant. Measure before and after a change to the page.
+- **Nothing loads from the internet, and nothing in a note runs.** The page has a strict Content Security Policy. Keep markdown-it's `html` off.
+- **The format is versioned.** Follow "Changing the format" in docs/format.md, and update that page with the code.
+
+## How it fits together
+
+The JSON text document is the only source of truth. VS Code handles saving, undo and backups.
+
+1. The page (`webview/`, React) shows the note. Each change is an *operation* (`src/operations.ts`), such as `setContent` or `move`.
+2. The page applies the operation to what it shows and sends it to the extension. `webview/outbox.ts` holds typing for 250 ms so that a burst is one undo step.
+3. The extension (`src/extension.ts`) applies the same operation to the file, as the smallest text edit (`minimalEdit` in `src/format.ts`).
+4. When the file changes in another way, such as undo or Git, the extension sends the whole note again (`show`).
+5. On save the extension first asks the page for unsent changes (`flush`).
+
+| Where | What |
+| --- | --- |
+| `src/format.ts`, `src/text.ts` | The format: types, reading, checking, writing. No VS Code or browser code |
+| `src/messages.ts` | Messages between page and extension |
+| `src/keepUnchanged.ts` | Reuses old block objects after `show`, so that only changed blocks redraw |
+| `webview/App.tsx` | The page, keyboard handling, and switching to the diagram editor |
+| `webview/BlockView.tsx`, `near.ts` | One block. Far from the window it is an empty space of the same height |
+| `webview/scrollPlace.ts` | Keeps the page still while guessed heights become real |
+| `webview/TextBlock.tsx`, `richText.ts` | Text blocks, using ProseMirror with one flat list of lines |
+| `webview/MarkdownBlock.tsx`, `renderMarkdown.ts` | Markdown blocks |
+| `webview/DiagramBlock.tsx`, `drawPreview.ts` | The diagram preview |
+| `webview/DiagramEditor.tsx`, `shrinkImage.ts` | The Excalidraw editor, and pasted pictures to WebP |
+| `esbuild.mjs`, `scripts/notices.mjs` | The build, bundled fonts and licence notices |
+
+## Easy to get wrong
+
+- `BlockView` is memoised. Passing it a new object or function on each render makes every key press redraw every block. Put new actions in the `actions` object in `App.tsx`, which is made once.
+- Blocks unmount when scrolled away. State kept only inside a block is lost.
+- `IntersectionObserver` needs `root: document`, because the page is in a frame and `rootMargin` is ignored otherwise.
+- VS Code also receives the page's key presses. A shortcut handled in the page must be stopped there, as `onKey` in `App.tsx` does.
+- Excalidraw tidies a drawing when it opens. Only changes after user input may count, or opening a diagram would mark the note as changed.
+- VS Code does not open custom text editors for files above 50 MB, and shows no warning when a note grows past that.
+- The console message "Skipped glyph subsetting" from Excalidraw is expected. It wants `eval`, which is blocked.
+- Bundling Excalidraw needs `conditions: ["production"]` in esbuild.
+- In a brand new VS Code profile the first `.devnote` file can open as text. The e2e tests do a warm-up launch for this.
+- In e2e tests, wait about a second after clicking into a text block before pressing Home or End.
+
+## Before you finish
+
+- Run `npm run typecheck`, `npm test` and the e2e tests that touch your change. Say plainly what you could not test. So far the tests have run only on Linux.
+- Add a line to `CHANGELOG.md` for anything a user would notice, and update `README.md` if it says something that is no longer true.
+- Write interface text and comments in short, plain sentences.
+
+## Ideas for later
+
+Drawing directly on the page, export to markdown, search across notes, rendering Mermaid, drag and drop for blocks, a warning before 50 MB, and a web app.

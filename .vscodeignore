@@ -2,3 +2,7 @@
 !dist/**
 !package.json
 !README.md
+!CHANGELOG.md
+!LICENSE
+!ThirdPartyNotices.txt
+!images/icon.png

@@ -1,28 +1,60 @@
-# Devnote (working name)
+# Devnote Canvas
 
-A note file for developers: plain text, markdown and diagrams in one `.devnote` file, edited in VS Code.
+Keep text, markdown and [Excalidraw](https://excalidraw.com) diagrams together in one file, on one scrolling page, without leaving VS Code.
 
-**Status:** early proof of concept, ready to try on real notes. Text, markdown and diagram blocks all work.
+Paste the answer an AI assistant gave you, sketch the architecture next to it, and write down what you found. It is all saved in a single `.devnote` file that you can keep beside your code and commit to Git.
 
-## The format
+![A note with a list, a rendered markdown answer with code, and a diagram](images/note.png)
 
-A `.devnote` file is JSON with an ordered list of blocks. See [examples/login-flow.devnote](examples/login-flow.devnote) for a file and [src/format.ts](src/format.ts) for the rules.
+> This is an early preview. It works, and the file format is versioned so that your notes keep opening, but expect things to change.
 
-- A line of text is a string. In a text block, a list item or a line with bold, italic or strikethrough is an object, as described in [src/text.ts](src/text.ts). Notes that use these are version 2; other notes stay version 1.
-- A note is always one file. Pictures in diagrams are stored inside it, as WebP with a longest side of 1440 pixels.
-- Unknown fields and block types are kept when a file is saved.
-- Files from a newer format version open read-only.
-- Broken files are never overwritten.
+## Start a note
 
-## Working on it
+1. Open the Command Palette (`Ctrl+Shift+P`, or `Cmd+Shift+P` on a Mac).
+2. Run **Devnote: New Note** and choose where to save it.
+3. Add blocks with the **+ Text**, **+ Markdown** and **+ Diagram** buttons.
 
-```sh
-npm install
-npm test            # format, note changes and markdown
-npm run typecheck
-npm run package     # makes an installable .vsix file
-```
+Any file ending in `.devnote` opens in this editor.
 
-`npm run test:e2e` drives a real VS Code window. Set `VSCODE_PATH` to the VS Code program first. On a machine without a screen, run it through `xvfb-run -a`.
+## What you can do
 
-To try the editor, run `npm run build`, then `code --extensionDevelopmentPath="$PWD" examples/login-flow.devnote`. To make a new note, run **Devnote: New Note** from the command palette.
+**Text.** Type `1.` and a space for a numbered list, or `-` and a space for bullets. Tab and Shift+Tab change the level.
+
+| Format | Windows and Linux | Mac |
+| --- | --- | --- |
+| Bold | `Ctrl+B` | `Cmd+B` |
+| Italic | `Ctrl+I` | `Cmd+I` |
+| Strikethrough | `Ctrl+Shift+X` | `Cmd+Shift+X` |
+
+**Markdown.** Paste a whole answer and it shows rendered, with tables and highlighted code. Click it to edit the source, and press Escape or **Preview** to see it rendered again. Pasting on the page, outside any block, adds the text as a new markdown block.
+
+**Diagrams.** Click a diagram to open the full Excalidraw editor, then **Done** to go back to the page. You can paste screenshots into a diagram too.
+
+![The diagram editor](images/diagram.png)
+
+**Everything else.** Move blocks up and down or delete them with the buttons that show when you point at a block. Undo, redo, save and auto save work as in any other VS Code editor. Long notes stay quick, because only the part near the window is drawn.
+
+## Your notes stay yours
+
+- A note is one JSON file on your disk. There is no account and no server.
+- The extension collects no usage data, and the editor loads nothing from the internet. Images linked in markdown show as links.
+- HTML and scripts inside markdown are shown as text and never run.
+
+## Good to know
+
+- Pictures pasted into a diagram are stored inside the note as WebP, at most 1440 pixels on the longest side, so that notes stay small. Keep the original if you need full quality.
+- VS Code does not open notes above 50 MB in this editor. That is roughly 270 large screenshots in one note.
+- Mermaid diagrams in markdown show as code.
+- It runs in VS Code on the desktop, version 1.92 or later, not in the browser version.
+
+## The file format
+
+The format is open and [described here](docs/format.md), so other tools can read and write it.
+
+## Feedback
+
+Found a problem or missing something? [Open an issue](https://github.com/anilbdev/devnote/issues). To work on the code, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE). Diagrams are drawn with Excalidraw, which is also MIT licensed. This project is not affiliated with Excalidraw. The licences of everything included are in `ThirdPartyNotices.txt` in the installed extension.

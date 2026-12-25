@@ -1,22 +1,48 @@
 {
   "name": "devnote",
-  "displayName": "Devnote (working name)",
-  "description": "Notes for developers: text, markdown and diagrams in one file.",
-  "version": "0.5.0",
-  "private": true,
+  "displayName": "Devnote Canvas",
+  "description": "Notes for developers: text, markdown and Excalidraw diagrams together in one .devnote file.",
+  "version": "0.6.0",
   "publisher": "anilbdev",
-  "license": "UNLICENSED",
+  "license": "MIT",
+  "icon": "images/icon.png",
+  "galleryBanner": {
+    "color": "#1f1d3d",
+    "theme": "dark"
+  },
+  "preview": true,
+  "homepage": "https://github.com/anilbdev/devnote#readme",
   "repository": {
     "type": "git",
     "url": "https://github.com/anilbdev/devnote.git"
+  },
+  "bugs": {
+    "url": "https://github.com/anilbdev/devnote/issues"
   },
   "engines": {
     "vscode": "^1.92.0"
   },
   "categories": [
+    "Visualization",
     "Other"
   ],
+  "keywords": [
+    "notes",
+    "markdown",
+    "excalidraw",
+    "diagram",
+    "whiteboard",
+    "documentation",
+    "drawing",
+    "developer notes"
+  ],
   "main": "./dist/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": true
+  },
   "contributes": {
     "customEditors": [
       {
@@ -39,11 +65,12 @@
     ]
   },
   "scripts": {
+    "vscode:prepublish": "npm run build",
     "build": "node esbuild.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "npm run build && node test/e2e/run.mjs",
-    "package": "npm run build && vsce package --no-dependencies --skip-license"
+    "package": "vsce package --no-dependencies"
   },
   "devDependencies": {
     "@excalidraw/excalidraw": "^0.18.1",
