@@ -334,6 +334,27 @@ const tests = {
     await app.close();
   },
 
+  async "code pasted without a code block shows as code, in line with other blocks"() {
+    await writeFile(fileIn("code.kkn"), "");
+    const { app, window } = await launch("code.kkn");
+    const frame = await editorFrame(window, "input.title");
+    const code = "import os\n\ndef load(path):\n    with open(path) as f:\n        return f.read()";
+    await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), code);
+    await frame.getByText("+ Text").click();
+    await frame.getByText("+ Markdown").last().click();
+    await frame.getByLabel("Markdown source").waitFor();
+    await window.keyboard.press("Control+v");
+    const box = frame.locator(".markdown pre");
+    await box.waitFor();
+    assert.equal(await box.innerText(), code);
+    assert.ok((await box.locator(".hljs-keyword").count()) >= 4, "coloured");
+    const [text, shown] = [await frame.locator(textBlock).boundingBox(), await box.boundingBox()];
+    assert.deepEqual([shown.x, shown.width], [text.x, text.width], "same edges as a text block");
+    await save(window);
+    assert.deepEqual((await readNote("code.kkn")).blocks[1].content, code.split("\n"), "the note keeps what was pasted");
+    await app.close();
+  },
+
   async "typing survives an immediate switch to another tab"() {
     await writeFile(fileIn("switch.kkn"), example);
     const { app, window } = await launch("switch.kkn");

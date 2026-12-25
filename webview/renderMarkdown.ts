@@ -1,12 +1,11 @@
-import hljs from "highlight.js/lib/common";
 import MarkdownIt from "markdown-it";
+import { highlight, isBareCode } from "./highlight";
 
 const markdown = new MarkdownIt({
   // HTML in a note is shown as text, so nothing in it can run.
   html: false,
   linkify: true,
-  highlight: (code, language) =>
-    hljs.getLanguage(language) ? hljs.highlight(code, { language }).value : "",
+  highlight,
 });
 
 // Notes load nothing from the internet, so an image on a website becomes a link to it.
@@ -21,6 +20,7 @@ markdown.renderer.rules.image = (tokens, index, options, env, self) => {
 
 /** Returns HTML that is safe to put on the page. */
 export function renderMarkdown(source: string): string {
+  if (isBareCode(source)) return `<pre><code>${highlight(source, "")}</code></pre>`;
   return markdown.render(unwrap(source));
 }
 
