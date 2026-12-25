@@ -35,8 +35,17 @@ Every change to `main` goes through a pull request, and only @anilbdev approves 
 2. Set the version: `npm version --no-git-tag-version 0.7.0`.
 3. Run `npm run typecheck`, `npm test` and `npm run test:e2e`.
 4. Run `npm run package`, install the `.vsix` with **Extensions: Install from VSIX**, and try it.
-5. Open a pull request. Once it is merged, tag the merged commit on `main` as `v0.7.0` and push the tag.
-6. Upload the `.vsix` on the [publisher page](https://marketplace.visualstudio.com/manage).
+5. Open a pull request. Merging it publishes the new version.
+6. Tag the merged commit on `main` as `v0.7.0` and push the tag.
+
+[publish.yml](.github/workflows/publish.yml) runs on every merge to `main`. It publishes only when the version in `package.json` is not on the Marketplace yet, so a merge that keeps the version publishes nothing. It runs the type check and `npm test`, but not the e2e tests, so step 3 still matters. If publishing fails, fix the cause and choose **Re-run failed jobs** on the [Actions page](https://github.com/anilbdev/devnote/actions/workflows/publish.yml).
+
+The workflow signs in with [Trusted Publishing](https://code.visualstudio.com/api/working-with-extensions/publishing-extension#secure-automated-publishing-to-visual-studio-marketplace), so no token is stored. The owner sets this up once:
+
+1. In the repository, under **Settings > Environments**, create `marketplace`. Under **Deployment branches and tags** choose **Selected branches and tags** and add `main`.
+2. On the [publisher page](https://marketplace.visualstudio.com/manage), under **Trusted Publishing > Create**, enter owner `anilbdev`, repository `devnote`, workflow `publish.yml` and environment `marketplace`.
+
+Renaming the repository, the workflow file or the environment means changing the second step too. You can still upload a `.vsix` on the publisher page by hand.
 
 The Marketplace shows `README.md` and `CHANGELOG.md` from the package. Their pictures are loaded from this repository's `main` branch, so merge before you publish, and use PNG because SVG is refused. A version number can be published only once, and the extension's ID (`anilbdev.kurukkan-notes`) can never change.
 
