@@ -2,7 +2,7 @@
   "name": "devnote",
   "displayName": "Devnote (working name)",
   "description": "Notes for developers: text, markdown and diagrams in one file.",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
   "publisher": "anilbdev",
   "license": "UNLICENSED",
@@ -11,7 +11,7 @@
     "url": "https://github.com/anilbdev/devnote.git"
   },
   "engines": {
-    "vscode": "^1.90.0"
+    "vscode": "^1.92.0"
   },
   "categories": [
     "Other"
@@ -29,6 +29,13 @@
         ],
         "priority": "default"
       }
+    ],
+    "commands": [
+      {
+        "command": "devnote.newNote",
+        "title": "New Note",
+        "category": "Devnote"
+      }
     ]
   },
   "scripts": {
@@ -43,7 +50,7 @@
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@types/vscode": "^1.90.0",
+    "@types/vscode": "^1.92.0",
     "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.2",
     "playwright-core": "^1.66.1",

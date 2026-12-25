@@ -31,6 +31,7 @@ await writeFile(
     "update.mode": "none",
     "window.restoreWindows": "none",
     "chat.disableAIFeatures": true,
+    "files.simpleDialog.enable": true,
   }),
 );
 
@@ -76,7 +77,6 @@ async function editorFrame(window, selector) {
     }
     await window.waitForTimeout(100);
   }
-  await window.screenshot({ path: path.join(shots, "missing-editor.png") });
   throw new Error(`No editor frame showed ${selector}`);
 }
 
@@ -90,9 +90,10 @@ async function until(check, what) {
 
 const canvas = "canvas.interactive";
 const isDirty = async (window) => (await window.locator(".tab.active.dirty").count()) > 0;
+const texts = (note) => note.blocks.filter((block) => block.type === "text").map((block) => block.content.join("\n"));
 
 async function drawBox(window, frame, key, x, y) {
-  await frame.locator(canvas).click({ position: { x: 800, y: 560 } });
+  await frame.locator(canvas).click({ position: { x: 800, y: 540 } });
   await window.keyboard.press(key);
   const area = await frame.locator(canvas).boundingBox();
   await window.mouse.move(area.x + x, area.y + y);
@@ -101,13 +102,110 @@ async function drawBox(window, frame, key, x, y) {
   await window.mouse.up();
 }
 
+async function save(window) {
+  await window.keyboard.press("Control+s");
+  await until(async () => !(await isDirty(window)), "saved");
+}
+
 const tests = {
+  async "write a text note from start to finish"() {
+    await writeFile(fileIn("start.devnote"), "");
+    let { app, window } = await launch("start.devnote");
+    await editorFrame(window, "input.title");
+    await window.keyboard.press("Control+Shift+p");
+    const dialog = window.locator(".quick-input-widget input[type=text]");
+    await dialog.waitFor();
+    await dialog.fill(">Devnote: New Note");
+    await window.locator(".quick-input-list .focused", { hasText: "New Note" }).waitFor();
+    await window.keyboard.press("Enter");
+    await until(async () => /untitled\.devnote/.test(await dialog.inputValue()), "save dialog");
+    await dialog.fill(fileIn("text.devnote"));
+    await window.waitForTimeout(500);
+    await window.keyboard.press("Enter");
+    await window.locator(".tab.active", { hasText: "text.devnote" }).waitFor();
+    await until(async () => (await readFile(fileIn("text.devnote"), "utf8").catch(() => "")) !== "", "created");
+    await window.waitForTimeout(1500);
+    // The first note's frame is hidden, not gone.
+    let frame;
+    for (const each of window.frames()) {
+      const title = each.locator("input.title");
+      if ((await title.count().catch(() => 0)) && (await title.isVisible())) frame = each;
+    }
+
+    await frame.locator("input.title").fill("My day");
+    await frame.getByText("+ Text").click();
+    await window.keyboard.type("first\n  indented <b>\ttab");
+    await frame.getByText("+ Text").last().click();
+    await window.keyboard.type("second");
+    await save(window); // Before the page's own delay has passed.
+    let note = await readNote("text.devnote");
+    assert.equal(note.title, "My day");
+    assert.deepEqual(texts(note), ["first\n  indented <b>\ttab", "second"]);
+
+    const second = frame.locator(".block").nth(1);
+    await second.hover();
+    await second.getByLabel("Move up").click();
+    await save(window);
+    assert.deepEqual(texts(await readNote("text.devnote")), ["second", "first\n  indented <b>\ttab"]);
+
+    await frame.locator(".block").nth(1).hover();
+    await frame.locator(".block").nth(1).getByLabel("Delete").click();
+    await until(async () => (await frame.locator(".block").count()) === 1, "deleted");
+    await window.keyboard.press("Control+z");
+    await until(async () => (await frame.locator(".block").count()) === 2, "undo delete");
+    await window.keyboard.press("Control+Shift+z");
+    await until(async () => (await frame.locator(".block").count()) === 1, "redo delete");
+    await window.keyboard.press("Control+z");
+    await until(async () => (await frame.locator(".block").count()) === 2, "undo again");
+
+    // Typing followed at once by undo removes that typing and nothing else.
+    const area = frame.locator("textarea").first();
+    await area.click();
+    await window.keyboard.press("Home");
+    await window.keyboard.type("abc");
+    await window.waitForTimeout(500);
+    await window.keyboard.type("XYZ");
+    await window.keyboard.press("Control+z");
+    await until(async () => (await area.inputValue()) === "abcsecond", "undo typing");
+    assert.equal(await area.evaluate((element) => element.selectionStart), 3, "cursor stays put");
+    await window.screenshot({ path: path.join(shots, "text.png") });
+    await save(window);
+    const saved = await readFile(fileIn("text.devnote"), "utf8");
+    assert.deepEqual(texts(JSON.parse(saved)), ["abcsecond", "first\n  indented <b>\ttab"]);
+    await app.close();
+
+    ({ app, window } = await launch("text.devnote"));
+    frame = await editorFrame(window, "textarea");
+    assert.equal(await frame.locator("textarea").last().inputValue(), "first\n  indented <b>\ttab");
+    assert.equal(await isDirty(window), false, "reopening must not change the note");
+    assert.equal(await readFile(fileIn("text.devnote"), "utf8"), saved);
+    await app.close();
+  },
+
+  async "typing survives an immediate switch to another tab"() {
+    await writeFile(fileIn("switch.devnote"), example);
+    const { app, window } = await launch("switch.devnote");
+    const frame = await editorFrame(window, "textarea");
+    await frame.locator("textarea").click();
+    await window.keyboard.press("Control+End");
+    await window.keyboard.type("quick");
+    await window.keyboard.press("Control+n");
+    await window.locator(".tab.active", { hasText: "Untitled" }).waitFor();
+    await window.locator(".tab", { hasText: "switch.devnote" }).click();
+    const again = await editorFrame(window, "textarea");
+    await until(async () => /quick$/.test(await again.locator("textarea").inputValue()), "text kept");
+    await app.close();
+  },
+
   async "draw, save at once, reopen"() {
     await writeFile(fileIn("draw.devnote"), example);
     let { app, window, requests, problems } = await launch("draw.devnote");
-    let frame = await editorFrame(window, canvas);
+    let frame = await editorFrame(window, "textarea");
+    await window.screenshot({ path: path.join(shots, "page.png") });
+    await frame.getByText("Open diagram").click();
+    await frame.locator(canvas).waitFor();
     await window.waitForTimeout(1500);
-    assert.equal(await isDirty(window), false, "opening a note must not change it");
+    assert.equal(await isDirty(window), false, "opening a diagram must not change the note");
 
     await drawBox(window, frame, "r", 250, 200);
     await window.keyboard.press("Control+s"); // Before the page's own delay has passed.
@@ -117,16 +215,16 @@ const tests = {
     await until(() => isDirty(window), "unsaved dot");
     await window.keyboard.press("Control+z");
     await window.waitForTimeout(600);
-    await window.keyboard.press("Control+s");
-    await until(async () => !(await isDirty(window)), "saved after undo");
+    await save(window);
     assert.equal(drawn(await readNote("draw.devnote")).length, 1, "undo removes one shape only");
 
-    await drawBox(window, frame, "t", 300, 420);
+    await drawBox(window, frame, "t", 300, 400);
     await window.keyboard.type("Hello offline");
     await window.keyboard.press("Escape");
-    await window.keyboard.press("Control+s");
-    await until(async () => drawn(await readNote("draw.devnote")).length === 2, "text saved");
-    await window.screenshot({ path: path.join(shots, "drawn.png") });
+    await frame.getByText("Back to note").click(); // Also before the delay.
+    await frame.getByText("Token refresh (2 shapes)").waitFor();
+    await save(window);
+    assert.equal(drawn(await readNote("draw.devnote")).length, 2, "text saved");
     const fonts = await frame.evaluate(() =>
       [...document.fonts].filter((font) => font.status === "loaded").map((font) => font.family),
     );
@@ -144,7 +242,9 @@ const tests = {
     assert.deepEqual(outside, [], "the page asked for nothing on the internet");
 
     ({ app, window } = await launch("draw.devnote"));
-    frame = await editorFrame(window, canvas);
+    frame = await editorFrame(window, "textarea");
+    await frame.getByText("Open diagram").click();
+    await frame.locator(canvas).waitFor();
     await window.waitForTimeout(1500);
     await window.screenshot({ path: path.join(shots, "reopened.png") });
     assert.equal(await isDirty(window), false, "reopening must not change the note");
@@ -152,22 +252,10 @@ const tests = {
     await app.close();
   },
 
-  async "an empty file becomes a note"() {
-    await writeFile(fileIn("empty.devnote"), "");
-    const { app, window } = await launch("empty.devnote");
-    const frame = await editorFrame(window, canvas);
-    await drawBox(window, frame, "r", 250, 200);
-    await window.keyboard.press("Control+s");
-    await until(async () => (await readFile(fileIn("empty.devnote"), "utf8")) !== "", "saved");
-    assert.equal(drawn(await readNote("empty.devnote")).length, 1);
-    await app.close();
-  },
-
   async "a broken file is shown as an error and left alone"() {
     await writeFile(fileIn("broken.devnote"), '{ "type": "devnote", ');
     const { app, window } = await launch("broken.devnote");
     const frame = await editorFrame(window, "#open");
-    await window.screenshot({ path: path.join(shots, "broken.png") });
     await window.keyboard.press("Control+s");
     await frame.locator("#open").click();
     await window.locator(".monaco-editor .view-line").first().waitFor();
@@ -176,13 +264,18 @@ const tests = {
   },
 
   async "a file from a newer version is read-only"() {
-    const newer = example.replace('"version": 1', '"version": 99');
+    const newer = JSON.stringify({
+      type: "devnote", version: 99, title: 5,
+      blocks: [{ id: "a", type: "text", content: ["old kind"] }, { type: "text" }, null],
+    });
     await writeFile(fileIn("newer.devnote"), newer);
     const { app, window } = await launch("newer.devnote");
-    const frame = await editorFrame(window, canvas);
-    await drawBox(window, frame, "r", 250, 200);
+    const frame = await editorFrame(window, "textarea");
+    await frame.locator("textarea").click();
+    await window.keyboard.type("change");
     await window.keyboard.press("Control+s");
-    await window.waitForTimeout(1500);
+    await window.waitForTimeout(800);
+    assert.equal(await frame.locator(".tools, .add").count(), 0);
     assert.equal(await isDirty(window), false);
     assert.equal(await readFile(fileIn("newer.devnote"), "utf8"), newer);
     await app.close();
@@ -205,7 +298,10 @@ for (const [name, test] of Object.entries(tests)) {
   } catch (error) {
     failed++;
     console.log(`FAIL  ${name}\n${error.stack}`);
-    for (const app of running) await app.close();
+    for (const app of running) {
+      await app.windows()[0]?.screenshot({ path: path.join(shots, "failure.png") }).catch(() => {});
+      await app.close();
+    }
   }
 }
 await rm(work, { recursive: true, force: true });

@@ -1,14 +1,16 @@
 /** Messages between the extension and the editor page. */
-
-export type Scene = { [key: string]: unknown };
+import type { Devnote } from "./format";
+import type { Operation } from "./operations";
 
 export type ToPage =
-  /** Show this drawing. Sent on start and whenever the file changes elsewhere. */
-  | { type: "show"; scene: Scene; readOnly: boolean }
-  /** Send back any drawing changes that have not been sent yet. */
+  /** Show this note. Sent on start and whenever the file changes elsewhere, as undo does. */
+  | { type: "show"; doc: Devnote; readOnly: boolean }
+  /** Send back any changes that have not been sent yet. */
   | { type: "flush"; request: number };
 
 export type FromPage =
   | { type: "ready" }
-  | { type: "edit"; scene: Scene }
-  | { type: "flushed"; request: number; scene?: Scene };
+  | { type: "edit"; operations: Operation[] }
+  | { type: "flushed"; request: number; operations: Operation[] }
+  | { type: "undo" }
+  | { type: "redo" };

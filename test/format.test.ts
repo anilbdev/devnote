@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { firstScene, withScene } from "../src/diagramTrial";
 import { type Devnote, minimalEdit, parseDevnote, serializeDevnote } from "../src/format";
 
 const example = readFileSync("examples/login-flow.devnote", "utf8");
@@ -75,21 +74,5 @@ describe("minimalEdit", () => {
   it("does not split a Windows line break", () => {
     const { start } = minimalEdit("a\r\nb", "a\r\r\nb");
     expect(start).toBe(1);
-  });
-});
-
-describe("the diagram trial", () => {
-  it("changes only the drawing", () => {
-    const before = open(example);
-    const after = withScene(before, { elements: [{ id: "r" }] });
-    expect(after.blocks.slice(0, 2)).toEqual(before.blocks.slice(0, 2));
-    expect(after.blocks[2]).toMatchObject({ caption: "Token refresh", data: { version: 2 } });
-    expect(firstScene(after).elements).toEqual([{ id: "r" }]);
-  });
-
-  it("adds a diagram to a note without one", () => {
-    const after = withScene(open(""), { elements: [] });
-    expect(after.blocks).toHaveLength(1);
-    expect(parseDevnote(serializeDevnote(after)).status).toBe("ok");
   });
 });

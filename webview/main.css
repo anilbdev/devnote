@@ -1,7 +1,138 @@
+/* Colours and fonts come from the VS Code theme. */
 html,
 body,
 #root {
   height: 100%;
   margin: 0;
   padding: 0;
+}
+
+button {
+  padding: 3px 9px;
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 4px;
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover:enabled {
+  background: var(--vscode-button-secondaryHoverBackground);
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+
+.page {
+  box-sizing: border-box;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 32px 24px 35vh;
+}
+
+.notice,
+.card,
+.source {
+  border: 1px solid var(--vscode-widget-border, var(--vscode-input-border, #8884));
+  border-radius: 4px;
+  padding: 10px 12px;
+}
+
+.title {
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 4px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--vscode-foreground);
+  font-family: inherit;
+  font-size: 1.9em;
+  font-weight: 600;
+}
+
+.block {
+  position: relative;
+}
+
+.text,
+.source {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  font-family: var(--vscode-editor-font-family);
+  font-size: var(--vscode-editor-font-size);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.text {
+  field-sizing: content;
+  resize: none;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: var(--vscode-textCodeBlock-background);
+  color: var(--vscode-editor-foreground);
+}
+
+.card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Beside the bottom edge, so that the buttons never cover the text being edited. */
+.tools {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 1;
+  display: flex;
+  gap: 4px;
+}
+
+.add {
+  display: flex;
+  gap: 6px;
+  padding: 4px 0;
+}
+
+.tools,
+.add {
+  opacity: 0;
+}
+
+.block:hover .tools,
+.block:focus-within .tools,
+.add:hover,
+.add:focus-within,
+.add.always {
+  opacity: 1;
+}
+
+.drawing {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.drawing header {
+  padding: 6px 10px;
+}
+
+.drawing main {
+  flex: 1;
+  min-height: 0;
 }

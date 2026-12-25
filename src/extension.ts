@@ -1,17 +1,33 @@
+import { homedir } from "node:os";
 import * as vscode from "vscode";
-import { firstScene, withScene } from "./diagramTrial";
-import { minimalEdit, parseDevnote, serializeDevnote } from "./format";
-import type { FromPage, Scene, ToPage } from "./messages";
+import { createDevnote, minimalEdit, parseDevnote, serializeDevnote } from "./format";
+import type { FromPage, ToPage } from "./messages";
+import { applyOperation, type Operation } from "./operations";
 
+const VIEW_TYPE = "devnote.editor";
 const FLUSH_TIMEOUT_MS = 1000;
 
 export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(
     vscode.window.registerCustomEditorProvider(
-      "devnote.editor",
+      VIEW_TYPE,
       new DevnoteEditorProvider(context.extensionUri),
     ),
+    vscode.commands.registerCommand("devnote.newNote", newNote),
   );
+}
+
+async function newNote() {
+  const folder = vscode.workspace.workspaceFolders?.[0]?.uri ?? vscode.Uri.file(homedir());
+  const uri = await vscode.window.showSaveDialog({
+    title: "New note",
+    saveLabel: "Create",
+    defaultUri: vscode.Uri.joinPath(folder, "untitled.devnote"),
+    filters: { Devnote: ["devnote"] },
+  });
+  if (!uri) return;
+  await vscode.workspace.fs.writeFile(uri, Buffer.from(serializeDevnote(createDevnote())));
+  await vscode.commands.executeCommand("vscode.openWith", uri, VIEW_TYPE);
 }
 
 class DevnoteEditorProvider implements vscode.CustomTextEditorProvider {
@@ -26,7 +42,7 @@ class DevnoteEditorProvider implements vscode.CustomTextEditorProvider {
     let shownText: string | undefined;
     let showingError = false;
     let nextRequest = 0;
-    const flushes = new Map<number, (scene?: Scene) => void>();
+    const flushes = new Map<number, (operations: Operation[]) => void>();
     /** Edits are applied one at a time, each based on the result of the last. */
     let edits: Promise<unknown> = Promise.resolve();
 
@@ -40,20 +56,20 @@ class DevnoteEditorProvider implements vscode.CustomTextEditorProvider {
         showingError = true;
         webview.html = errorPage(webview, result.error);
       } else if (showingError || webview.html === "") {
-        // The page asks for the drawing with a "ready" message once it has loaded.
+        // The page asks for the note with a "ready" message once it has loaded.
         showingError = false;
         webview.html = editorPage(webview, assets);
       } else {
-        send({ type: "show", scene: firstScene(result.doc), readOnly: result.status === "newer" });
+        send({ type: "show", doc: result.doc, readOnly: result.status === "newer" });
       }
     };
 
-    const editFor = (scene: Scene) => {
+    const editFor = (operations: Operation[]) => {
       const before = document.getText();
       const result = parseDevnote(before);
       // Files that are broken or from a newer version are never written.
       if (result.status !== "ok") return undefined;
-      const after = serializeDevnote(withScene(result.doc, scene), before);
+      const after = serializeDevnote(operations.reduce(applyOperation, result.doc), before);
       if (after === before) return undefined;
       const { start, end, text } = minimalEdit(before, after);
       const range = new vscode.Range(document.positionAt(start), document.positionAt(end));
@@ -61,9 +77,9 @@ class DevnoteEditorProvider implements vscode.CustomTextEditorProvider {
       return vscode.TextEdit.replace(range, text);
     };
 
-    const applyScene = (scene: Scene) => {
+    const applyOperations = (operations: Operation[]) => {
       edits = edits.then(async () => {
-        const edit = editFor(scene);
+        const edit = editFor(operations);
         if (!edit) return;
         const change = new vscode.WorkspaceEdit();
         change.set(document.uri, [edit]);
@@ -75,14 +91,14 @@ class DevnoteEditorProvider implements vscode.CustomTextEditorProvider {
 
     /** Asks the page for changes it has not sent yet. */
     const flush = () =>
-      new Promise<Scene | undefined>((resolve) => {
+      new Promise<Operation[]>((resolve) => {
         const request = nextRequest++;
-        const finish = (scene?: Scene) => {
+        const finish = (operations: Operation[]) => {
           clearTimeout(timer);
           flushes.delete(request);
-          resolve(scene);
+          resolve(operations);
         };
-        const timer = setTimeout(finish, FLUSH_TIMEOUT_MS);
+        const timer = setTimeout(() => finish([]), FLUSH_TIMEOUT_MS);
         flushes.set(request, finish);
         send({ type: "flush", request });
       });
@@ -93,9 +109,13 @@ class DevnoteEditorProvider implements vscode.CustomTextEditorProvider {
           case "ready":
             return show();
           case "edit":
-            return applyScene(message.scene);
+            return applyOperations(message.operations);
           case "flushed":
-            return flushes.get(message.request)?.(message.scene);
+            return flushes.get(message.request)?.(message.operations);
+          case "undo":
+          case "redo":
+            // Waits for typing sent just before the key press, so that it is what gets undone.
+            return edits.then(() => vscode.commands.executeCommand(message.type));
           case "openAsText":
             return vscode.commands.executeCommand("vscode.openWith", document.uri, "default");
         }
@@ -106,9 +126,9 @@ class DevnoteEditorProvider implements vscode.CustomTextEditorProvider {
       vscode.workspace.onWillSaveTextDocument((event) => {
         if (event.document !== document || showingError) return;
         event.waitUntil(
-          flush().then(async (scene) => {
+          flush().then(async (operations) => {
             await edits;
-            const edit = scene && editFor(scene);
+            const edit = editFor(operations);
             return edit ? [edit] : [];
           }),
         );

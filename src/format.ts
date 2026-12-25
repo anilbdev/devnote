@@ -35,8 +35,9 @@ export function createDevnote(): Devnote {
   return { type: "devnote", version: FORMAT_VERSION, blocks: [] };
 }
 
-export function isDiagram(block: Block): block is DiagramBlock {
-  return block.type === "diagram";
+/** Whether a block follows the version 1 rules. Blocks in newer files may not. */
+export function isValidBlock(block: unknown): block is Block {
+  return checkBlock(block, new Set()) === undefined;
 }
 
 /** Reads a file. An empty file counts as a new, empty note. */
