@@ -348,7 +348,7 @@ const tests = {
     await window.waitForTimeout(1000);
     await window.keyboard.press("End");
     await window.keyboard.type("bc");
-    await frame.getByText("Done").click();
+    await frame.getByLabel("Done").click();
     await until(async () => (await frame.locator(".markdown li").innerText()) === "abc", "preview button");
     await save(window);
     assert.deepEqual((await readNote("cell.kkn")).blocks[0].content, ["## Title", "", "- abc"]);
@@ -414,7 +414,7 @@ const tests = {
     assert.equal(await frame.locator(".markdown li li").innerText(), "inner");
 
     // Draw a table by picking its size, then fill it in.
-    await frame.getByText("+ Table").click();
+    await frame.getByLabel("Add a table").click();
     await frame.locator('[data-size="2x3"]').hover();
     await window.screenshot({ path: path.join(shots, "table-size.png") });
     await frame.locator('[data-size="2x3"]').click();
@@ -469,12 +469,12 @@ const tests = {
     assert.match(await source(), /\| Disk \| a\\\|b \| \*\*low\*\* \|\n\n```python\ndef a\(\):\n {2}return 1\n```$/);
 
     // The source can still be seen and changed.
-    await frame.locator(".bar").getByText("Source").click();
+    await frame.locator(".bar").getByLabel("Edit as markdown").click();
     const area = frame.getByLabel("Markdown source");
     await area.waitFor();
     await press("Control+Home");
     await keyboard.type("# Top\n\n");
-    await frame.locator(".bar").getByText("Source").click();
+    await frame.locator(".bar").getByLabel("Edit as markdown").click();
     await page.waitFor();
     assert.equal(await frame.locator(".markdown h1").innerText(), "Top");
     await press("Escape");
@@ -710,6 +710,84 @@ const tests = {
     await drawBox(window, frame, "r", 100, 100);
     await window.waitForTimeout(500);
     assert.deepEqual(await stored(), [picture], "reopening and drawing keep the picture as it is");
+    assert.deepEqual(problems, []);
+    await app.close();
+  },
+
+  async "copy code in View and Edit"() {
+    const long = Array.from({ length: 80 }, (_, n) => `echo ${n} ${"wide ".repeat(40)}`);
+    const file = JSON.stringify({
+      type: "kurukkan-notes", version: 1,
+      blocks: [
+        { id: "m", type: "markdown", content: ["Run:", "", "```bash", "git clone a <b> && x", "\tcd b", "```", "", "- item", "", "      indented"] },
+        { id: "bare", type: "markdown", content: ["import os", "print(os.name)"] },
+        { id: "long", type: "markdown", content: ["```", ...long, "```"] },
+      ],
+    }, null, 2);
+    await writeFile(fileIn("copy.kkn"), file);
+    const { app, window, problems } = await launch("copy.kkn");
+    const frame = await editorFrame(window, ".markdown");
+    const boxes = frame.locator(".code");
+    const opacity = (index) => boxes.nth(index).locator(".copy").evaluate((button) => getComputedStyle(button).opacity);
+    const copies = async (index, expected) => {
+      await app.evaluate(({ clipboard }) => clipboard.writeText("before"));
+      await boxes.nth(index).hover({ position: { x: 20, y: 10 } });
+      assert.equal(await opacity(index), "1", "shows under the pointer");
+      await boxes.nth(index).getByLabel("Copy", { exact: true }).click();
+      await boxes.nth(index).getByLabel("Copied").waitFor();
+      await until(async () => (await app.evaluate(({ clipboard }) => clipboard.readText())) === expected, `copied ${index}`);
+    };
+    const snippet = "git clone a <b> && x\n\tcd b";
+    const editor = frame.getByLabel("Markdown text");
+    for (const mode of ["Edit", "View"]) {
+      await frame.locator(".switch").getByText(mode).click();
+      await window.mouse.move(5, 5);
+      await until(async () => (await opacity(0)) === "0", "hidden at first");
+      await copies(0, snippet);
+      await window.screenshot({ path: path.join(shots, `copy-${mode}.png`) });
+      await copies(1, "indented");
+      await copies(2, "import os\nprint(os.name)");
+      assert.equal(await editor.count(), 0, "copying does not start editing");
+    }
+    await boxes.first().getByLabel("Copy", { exact: true }).waitFor({ state: "attached" });
+
+    // The button stays in reach beside code that is taller and wider than the window.
+    await boxes.nth(3).locator("pre").evaluate((pre) => {
+      pre.scrollLeft = 300;
+      window.scrollBy(0, pre.getBoundingClientRect().top + 700);
+    });
+    await window.waitForTimeout(400);
+    const box = await boxes.nth(3).boundingBox();
+    const button = await boxes.nth(3).locator(".copy").boundingBox();
+    assert.ok(button.y > box.y + 500 && button.x > box.x + box.width - 50, "stays at the top right");
+    await window.mouse.move(box.x + 100, button.y + 100);
+    await boxes.nth(3).locator(".copy").click();
+    await until(async () => (await app.evaluate(({ clipboard }) => clipboard.readText())) === long.join("\n"), "all of it");
+
+    // While typing in the code. Nothing moves when editing starts, and the cursor stays.
+    await frame.evaluate(() => window.scrollTo(0, 0));
+    await frame.locator(".switch").getByText("Edit").click();
+    const before = await boxes.first().boundingBox();
+    await boxes.first().locator("code").click({ position: { x: 30, y: 8 } });
+    await editor.waitFor();
+    assert.deepEqual(await boxes.first().boundingBox(), before, "same place while editing");
+    await window.mouse.move(5, 5);
+    assert.equal(await opacity(0), "1", "shows where the cursor is");
+    assert.equal(await opacity(1), "0");
+    await copies(0, snippet);
+    await copies(1, "indented");
+    await window.waitForTimeout(600);
+    assert.equal(await isDirty(window), false, "copying changes nothing");
+    await window.waitForTimeout(400);
+    await window.keyboard.press("Home");
+    await window.keyboard.type("time ");
+    await copies(0, `time ${snippet}`);
+    // A copy button elsewhere does not end the typing here.
+    await copies(2, "import os\nprint(os.name)");
+    await window.keyboard.type("x");
+    await window.screenshot({ path: path.join(shots, "copy-typing.png") });
+    await save(window);
+    assert.equal((await readNote("copy.kkn")).blocks[0].content[3], `time x${snippet.split("\n")[0]}`);
     assert.deepEqual(problems, []);
     await app.close();
   },
@@ -1081,7 +1159,7 @@ const tests = {
 
     // Escape in the table picker closes only the picker.
     await press("ArrowDown", "Enter");
-    await frame.getByText("+ Table").click();
+    await frame.getByLabel("Add a table").click();
     await press("Escape");
     assert.equal(await frame.locator(".table-size").count(), 0);
     assert.equal(await frame.getByLabel("Markdown text").count(), 1);

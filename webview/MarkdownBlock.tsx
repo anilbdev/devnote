@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FormattedMarkdown, type Point } from "./FormattedMarkdown";
+import { DONE, SOURCE } from "./icons";
 import { renderMarkdown } from "./renderMarkdown";
 import { SourceText } from "./SourceText";
-import { Bar } from "./Toolbar";
+import { Bar, IconButton } from "./Toolbar";
 
 type Props = {
   content: string[];
@@ -31,21 +32,17 @@ export function MarkdownBlock({ content, isView, editing, onEdit, onDone, onChan
   if (editing) {
     const buttons = (
       <>
-        <button
-          type="button"
+        <IconButton
+          icon={SOURCE}
+          title="Edit as markdown"
           aria-pressed={showsSource}
-          title="Show the markdown itself"
           onClick={() => {
             clicked.current = undefined;
             cursor.current = 0;
             setShowsSource(!showsSource);
           }}
-        >
-          Source
-        </button>
-        <button type="button" title="Finish editing (Escape)" onClick={onDone}>
-          Done
-        </button>
+        />
+        <IconButton icon={DONE} title="Done" keys="Escape" onClick={onDone} />
       </>
     );
     if (!showsSource) {
@@ -82,9 +79,9 @@ export function MarkdownBlock({ content, isView, editing, onEdit, onDone, onChan
       aria-label={canEdit ? "Markdown block. Press Enter to edit" : "Markdown block"}
       tabIndex={0}
       onClick={(event) => {
-        // Following a link or selecting text to copy is not a request to edit.
-        const onLink = (event.target as Element).closest("a");
-        if (canEdit && !onLink && getSelection()?.isCollapsed !== false) {
+        // Following a link, copying code or selecting text is not a request to edit.
+        const onOther = (event.target as Element).closest("a, button");
+        if (canEdit && !onOther && getSelection()?.isCollapsed !== false) {
           clicked.current = { left: event.clientX, top: event.clientY };
           onEdit();
         }

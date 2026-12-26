@@ -17,5 +17,6 @@ export type FromPage =
   | { type: "ready" }
   | { type: "edit"; operations: Operation[] }
   | { type: "flushed"; request: number; operations: Operation[] }
+  | { type: "copy"; text: string }
   | { type: "undo" }
   | { type: "redo" };

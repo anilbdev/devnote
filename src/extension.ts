@@ -156,6 +156,10 @@ class NoteEditorProvider implements vscode.CustomTextEditorProvider {
             return applyOperations(message.operations);
           case "flushed":
             return flushes.get(message.request)?.(message.operations);
+          case "copy":
+            return vscode.env.clipboard.writeText(message.text).then(undefined, () => {
+              vscode.window.showErrorMessage("Kurukkan Notes could not copy the code.");
+            });
           case "undo":
           case "redo":
             // Waits for typing sent just before the key press, so that it is what gets undone.

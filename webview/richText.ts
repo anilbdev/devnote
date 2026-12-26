@@ -9,6 +9,7 @@ import { type Mark, type Node, Schema, type Slice } from "prosemirror-model";
 import { type Command, type EditorState, Plugin, type Transaction } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import { type ButtonGroup, hasMark } from "./buttons";
+import { BOLD, BULLET_LIST, ITALIC, NUMBERED_LIST, STRIKE } from "./icons";
 import { type FormattedLine, type Line, MAX_INDENT, type Run } from "../src/text";
 
 type Attrs = { list: "bullet" | "ordered" | null; indent: number; start: number };
@@ -236,13 +237,13 @@ const isList = (list: Attrs["list"]) => (state: EditorState) => attrsOf(state.se
 
 export const textButtons: ButtonGroup[] = [
   [
-    { icon: "B", title: "Bold", keys: "Mod-B", look: "bold", run: toggle("bold"), isOn: hasMark("bold") },
-    { icon: "I", title: "Italic", keys: "Mod-I", look: "italic", run: toggle("italic"), isOn: hasMark("italic") },
-    { icon: "S", title: "Strikethrough", keys: "Mod-Alt-X", look: "strike", run: toggle("strike"), isOn: hasMark("strike") },
+    { icon: BOLD, title: "Bold", keys: "Mod-B", run: toggle("bold"), isOn: hasMark("bold") },
+    { icon: ITALIC, title: "Italic", keys: "Mod-I", run: toggle("italic"), isOn: hasMark("italic") },
+    { icon: STRIKE, title: "Strikethrough", keys: "Mod-Alt-X", run: toggle("strike"), isOn: hasMark("strike") },
   ],
   [
-    { icon: "•", title: "Bullet list", run: setList("bullet"), isOn: isList("bullet") },
-    { icon: "1.", title: "Numbered list", run: setList("ordered"), isOn: isList("ordered") },
+    { icon: BULLET_LIST, title: "Bullet list", run: setList("bullet"), isOn: isList("bullet") },
+    { icon: NUMBERED_LIST, title: "Numbered list", run: setList("ordered"), isOn: isList("ordered") },
   ],
 ];
 

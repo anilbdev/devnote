@@ -1,4 +1,5 @@
 import MarkdownIt from "markdown-it";
+import { withCopyButton } from "./copyCode";
 import { highlight, isBareCode } from "./highlight";
 
 /** HTML in a note is shown as text, so nothing in it can run. */
@@ -16,9 +17,14 @@ markdown.renderer.rules.image = (tokens, index, options, env, self) => {
   return `<a href="${escapeHtml(source)}">${escapeHtml(token.content || "Image")}</a>`;
 };
 
+for (const kind of ["fence", "code_block"] as const) {
+  const showCode = markdown.renderer.rules[kind]!;
+  markdown.renderer.rules[kind] = (...args) => withCopyButton(showCode(...args));
+}
+
 /** Returns HTML that is safe to put on the page. */
 export function renderMarkdown(source: string): string {
-  if (isBareCode(source)) return `<pre><code>${highlight(source, "")}</code></pre>`;
+  if (isBareCode(source)) return withCopyButton(`<pre><code>${highlight(source, "")}</code></pre>`);
   return markdown.render(unwrap(source));
 }
 

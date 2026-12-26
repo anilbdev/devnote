@@ -2,6 +2,16 @@
 
 What changed in each version, newest first. The layout follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers follow [Semantic Versioning](https://semver.org).
 
+## [0.11.0] - 2026-12-26
+
+### Added
+
+- A copy icon on code blocks, in View and Edit. It shows when you point at the code or type in it, copies only the code, and turns into a tick.
+
+### Changed
+
+- The toolbar has icons instead of words such as **Format**, **+ Table**, **Source** and **Done**. Rest the pointer on one to see what it does and its shortcut.
+
 ## [0.10.0] - 2026-12-26
 
 ### Added
