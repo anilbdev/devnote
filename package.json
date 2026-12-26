@@ -2,7 +2,7 @@
   "name": "kurukkan-notes",
   "displayName": "Kurukkan Notes",
   "description": "Notes for developers: text, markdown and Excalidraw diagrams together in one .kkn file.",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "publisher": "anilbdev",
   "license": "MIT",
   "icon": "images/icon.png",
@@ -67,17 +67,45 @@
       },
       {
         "command": "kurukkanNotes.toggleView",
-        "title": "Switch Between View and Edit",
+        "title": "Toggle View / Edit Mode",
+        "category": "Kurukkan Notes"
+      },
+      {
+        "command": "kurukkanNotes.changeTheme",
+        "title": "Change Theme",
         "category": "Kurukkan Notes"
       }
     ],
-    "menus": {
-      "commandPalette": [
-        {
-          "command": "kurukkanNotes.toggleView",
-          "when": "activeCustomEditorId == kurukkanNotes.editor"
+    "keybindings": [
+      {
+        "command": "kurukkanNotes.toggleView",
+        "key": "ctrl+shift+v",
+        "mac": "cmd+shift+v",
+        "when": "activeCustomEditorId == kurukkanNotes.editor"
+      }
+    ],
+    "configuration": {
+      "title": "Kurukkan Notes",
+      "properties": {
+        "kurukkanNotes.theme": {
+          "type": "string",
+          "enum": [
+            "default",
+            "zen"
+          ],
+          "enumItemLabels": [
+            "Default",
+            "Zen"
+          ],
+          "enumDescriptions": [
+            "Blocks have a background, and diagrams a border.",
+            "Text, code and diagrams blend into the page."
+          ],
+          "default": "default",
+          "scope": "application",
+          "description": "How notes look. This is not saved in the notes."
         }
-      ]
+      }
     }
   },
   "scripts": {

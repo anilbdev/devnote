@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { DiagramBlock as DiagramBlockData } from "../src/format";
+import { useTheme } from "./theme";
 
 type Props = {
   block: DiagramBlockData;
@@ -12,6 +13,7 @@ type Props = {
 export function DiagramBlock({ block, isView, onOpen, onCaption }: Props) {
   const { data, caption = "" } = block;
   const [picture, setPicture] = useState<string>();
+  const { clearDiagrams } = useTheme();
   const large = useRef<HTMLDialogElement>(null);
   const [failed, setFailed] = useState(false);
 
@@ -24,7 +26,7 @@ export function DiagramBlock({ block, isView, onOpen, onCaption }: Props) {
     let url: string | undefined;
     setFailed(false);
     import("./drawPreview")
-      .then(({ drawPreview }) => drawPreview(data))
+      .then(({ drawPreview }) => drawPreview(data, clearDiagrams))
       .then((blob) => {
         if (!current) return;
         url = URL.createObjectURL(blob);
@@ -38,7 +40,7 @@ export function DiagramBlock({ block, isView, onOpen, onCaption }: Props) {
       current = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [isEmpty, data]);
+  }, [isEmpty, data, clearDiagrams]);
 
   const action = isView ? "Enlarge diagram" : "Edit diagram";
   // An empty drawing, or one that failed, has nothing to enlarge.

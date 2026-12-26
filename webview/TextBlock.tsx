@@ -1,5 +1,5 @@
 import { Slice } from "prosemirror-model";
-import { EditorState } from "prosemirror-state";
+import { EditorState, Selection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Line } from "../src/text";
@@ -11,18 +11,24 @@ import { useShowsToolbar } from "./vscode";
 type Props = {
   content: Line[];
   autoFocus: boolean;
+  /** Set when typing starts with Enter. A click needs no help. */
+  isEditing: boolean;
+  /** Called on Escape. */
+  onDone(): void;
   onChange(content: Line[]): void;
 };
 
 /** Text with lists, bold, italic and strikethrough. Everything else shows as typed. */
 export function TextBlock(props: Props) {
-  const { content, autoFocus } = props;
+  const { content, autoFocus, isEditing } = props;
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const latest = useRef(props);
   latest.current = props;
   /** The content the editor already shows. */
   const shown = useRef(content);
+  /** Whether the cursor has a place to come back to. */
+  const hadFocus = useRef(false);
   const showsToolbar = useShowsToolbar();
   const [hasFocus, setHasFocus] = useState(false);
   /** The state the toolbar shows. Kept only while there is one, so that typing stays quick. */
@@ -52,6 +58,11 @@ export function TextBlock(props: Props) {
         self.dispatch(self.state.tr.replaceSelection(new Slice(pasted.content, 1, 1)).scrollIntoView());
         return true;
       },
+      handleKeyDown(_self, event) {
+        if (event.key !== "Escape") return false;
+        latest.current.onDone();
+        return true;
+      },
       dispatchTransaction(transaction) {
         editor.updateState(editor.state.apply(transaction));
         markEmpty(editor);
@@ -72,6 +83,16 @@ export function TextBlock(props: Props) {
     host.current?.scrollIntoView({ block: "nearest" });
   }, [autoFocus]);
 
+  useLayoutEffect(() => {
+    const editor = view.current;
+    if (!isEditing || !editor) return;
+    const { tr } = editor.state;
+    if (!hadFocus.current) tr.setSelection(Selection.atEnd(tr.doc));
+    editor.dom.focus({ preventScroll: true });
+    editor.focus();
+    editor.dispatch(tr.scrollIntoView());
+  }, [isEditing]);
+
   // Undo and changes to the file come from outside.
   useLayoutEffect(() => {
     if (content === shown.current || !view.current) return;
@@ -83,6 +104,7 @@ export function TextBlock(props: Props) {
     <div
       onFocus={() => {
         setState(view.current?.state);
+        hadFocus.current = true;
         setHasFocus(true);
       }}
       onBlur={(event) => {

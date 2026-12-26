@@ -23,7 +23,9 @@ export default function DiagramEditor({ scene, onChange }: Props) {
   const touched = useRef(false);
 
   useEffect(() => {
-    const onInput = () => {
+    const onInput = (event: Event) => {
+      // The Enter that opened this editor may still be held down.
+      if (event instanceof KeyboardEvent && event.repeat) return;
       touched.current = true;
     };
     for (const name of USER_INPUT) window.addEventListener(name, onInput, true);

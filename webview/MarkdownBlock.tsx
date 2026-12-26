@@ -20,6 +20,8 @@ export function MarkdownBlock({ content, isView, editing, onEdit, onDone, onChan
 
   const [showsSource, setShowsSource] = useState(false);
   const clicked = useRef<Point>(undefined);
+  /** Where the cursor was, for coming back with Enter. */
+  const cursor = useRef<number>(undefined);
   useEffect(() => {
     if (editing) return;
     setShowsSource(false);
@@ -35,6 +37,7 @@ export function MarkdownBlock({ content, isView, editing, onEdit, onDone, onChan
           title="Show the markdown itself"
           onClick={() => {
             clicked.current = undefined;
+            cursor.current = 0;
             setShowsSource(!showsSource);
           }}
         >
@@ -47,7 +50,16 @@ export function MarkdownBlock({ content, isView, editing, onEdit, onDone, onChan
     );
     if (!showsSource) {
       return (
-        <FormattedMarkdown content={content} at={clicked.current} onDone={onDone} onChange={onChange}>
+        <FormattedMarkdown
+          content={content}
+          at={clicked.current}
+          cursor={cursor.current}
+          onDone={onDone}
+          onClose={(last) => {
+            cursor.current = last;
+          }}
+          onChange={onChange}
+        >
           {buttons}
         </FormattedMarkdown>
       );

@@ -3,6 +3,7 @@ import * as vscode from "vscode";
 import { createNote, minimalEdit, parseNote, serializeNote } from "./format";
 import type { FromPage, ToPage } from "./messages";
 import { applyOperation, type Operation } from "./operations";
+import { findTheme, THEMES } from "./themes";
 
 const VIEW_TYPE = "kurukkanNotes.editor";
 const FLUSH_TIMEOUT_MS = 1000;
@@ -13,6 +14,10 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.window.registerCustomEditorProvider(VIEW_TYPE, editors),
     vscode.commands.registerCommand("kurukkanNotes.toggleView", () => editors.toggleView()),
     vscode.commands.registerCommand("kurukkanNotes.newNote", newNote),
+    vscode.commands.registerCommand("kurukkanNotes.changeTheme", changeTheme),
+    vscode.workspace.onDidChangeConfiguration((event) => {
+      if (event.affectsConfiguration("kurukkanNotes.theme")) editors.sendTheme();
+    }),
   );
 }
 
@@ -29,6 +34,18 @@ async function newNote() {
   await vscode.commands.executeCommand("vscode.openWith", uri, VIEW_TYPE);
 }
 
+const currentTheme = () => findTheme(vscode.workspace.getConfiguration("kurukkanNotes").get("theme"));
+
+async function changeTheme() {
+  const current = currentTheme();
+  const items = THEMES.map((theme) => ({ ...theme, description: theme === current ? "current" : undefined }));
+  const picked = await vscode.window.showQuickPick(items, { title: "Theme for all notes" });
+  if (!picked) return;
+  await vscode.workspace
+    .getConfiguration("kurukkanNotes")
+    .update("theme", picked.id, vscode.ConfigurationTarget.Global);
+}
+
 class NoteEditorProvider implements vscode.CustomTextEditorProvider {
   private readonly panels = new Set<vscode.WebviewPanel>();
 
@@ -36,7 +53,13 @@ class NoteEditorProvider implements vscode.CustomTextEditorProvider {
 
   toggleView() {
     const active = [...this.panels].find((panel) => panel.active);
-    active?.webview.postMessage({ type: "toggleView" } satisfies ToPage);
+    if (active) active.webview.postMessage({ type: "toggleView" } satisfies ToPage);
+    else vscode.window.showInformationMessage("Open a note, or click its tab, to switch between View and Edit.");
+  }
+
+  sendTheme() {
+    const message: ToPage = { type: "theme", theme: currentTheme().id };
+    for (const panel of this.panels) panel.webview.postMessage(message);
   }
 
   resolveCustomTextEditor(document: vscode.TextDocument, panel: vscode.WebviewPanel) {
@@ -127,6 +150,7 @@ class NoteEditorProvider implements vscode.CustomTextEditorProvider {
       webview.onDidReceiveMessage((message: FromPage | { type: "openAsText" }) => {
         switch (message.type) {
           case "ready":
+            send({ type: "theme", theme: currentTheme().id });
             return show();
           case "edit":
             return applyOperations(message.operations);
