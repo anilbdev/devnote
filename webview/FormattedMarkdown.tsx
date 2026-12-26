@@ -24,11 +24,15 @@ export type Point = { left: number; top: number };
 
 type Props = {
   content: string[];
-  /** Puts the cursor there. Without it, the cursor goes to the start. */
+  /** Puts the cursor there. */
   at: Point | undefined;
+  /** Where the cursor goes without a click. Without either, it goes to the end. */
+  cursor: number | undefined;
   /** Buttons that every way of editing has. */
   children: ReactNode;
   onDone(): void;
+  /** Tells where the cursor was when the editor closed. */
+  onClose(cursor: number): void;
   onChange(content: string[]): void;
 };
 
@@ -38,7 +42,7 @@ const MOST_COLUMNS = 8;
 
 /** Edits markdown the way it looks, without showing any markdown. */
 export function FormattedMarkdown(props: Props) {
-  const { content, at, children } = props;
+  const { content, at, cursor, children } = props;
   const source = content.join("\n");
   const host = useRef<HTMLDivElement>(null);
   const latest = useRef(props);
@@ -96,14 +100,27 @@ export function FormattedMarkdown(props: Props) {
     markEmpty(editor);
     const clicked = at && editor.posAtCoords(at);
     const { doc } = editor.state;
-    const place = TextSelection.near(doc.resolve(clicked?.pos ?? 0));
+    // The empty line that the editor keeps below a list or table is not part of the text.
+    const last = doc.lastChild!;
+    const spare = doc.childCount > 1 && last.isTextblock && last.content.size === 0 ? last.nodeSize : 0;
+    const end = doc.content.size - spare;
+    // From the end, look back for a place to type.
+    const place = clicked
+      ? TextSelection.near(doc.resolve(clicked.pos))
+      : TextSelection.near(doc.resolve(Math.min(cursor ?? end, doc.content.size)), cursor === undefined ? -1 : 1);
     editor.dispatch(editor.state.tr.setSelection(place));
     // Focusing would scroll to the cursor, away from the spot that was clicked.
     editor.dom.focus({ preventScroll: true });
     editor.focus();
-    if (!at) host.current!.scrollIntoView({ block: "nearest" });
+    if (!at) {
+      host.current!.scrollIntoView({ block: "nearest" });
+      editor.dispatch(editor.state.tr.scrollIntoView());
+    }
     setView(editor);
-    return () => editor.destroy();
+    return () => {
+      latest.current.onClose(editor.state.selection.head);
+      editor.destroy();
+    };
   }, []);
 
   // Undo and changes to the file come from outside.
@@ -269,7 +286,10 @@ function LinkAddress(props: { address: string; onPick(address: string): void; on
         props.onPick(input.current!.value.trim());
       }}
       onKeyDown={(event) => {
-        if (event.key === "Escape") props.onCancel();
+        if (event.key !== "Escape") return;
+        // Closes only this, not the block.
+        event.preventDefault();
+        props.onCancel();
       }}
     >
       <input ref={input} aria-label="Address" placeholder="https://" defaultValue={props.address} />

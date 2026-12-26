@@ -7,6 +7,7 @@ import {
   type TextBlock as TextBlockData,
 } from "../src/format";
 import type { Operation, Scene } from "../src/operations";
+import { selectSlot } from "./blockKeys";
 import { DiagramBlock } from "./DiagramBlock";
 import { MarkdownBlock } from "./MarkdownBlock";
 import { watchNear } from "./near";
@@ -22,6 +23,7 @@ export type Actions = {
   perform(operation: Operation): void;
   /** For typing, which is sent after a short pause. */
   type(target: string, operation: Operation): void;
+  /** Starts typing in a text or markdown block. */
   edit(id: string): void;
   stopEditing(id: string): void;
   /** Stops once a click that is under way has ended. */
@@ -65,11 +67,16 @@ export const BlockView = memo(function BlockView(props: Props) {
   const id = block?.id;
   if (!isNear && !isEditing) {
     height.current ??= guessHeight(block);
-    return <div className="slot" ref={slot} data-id={id} style={{ height: height.current }} />;
+    return <div className="slot" ref={slot} tabIndex={-1} data-id={id} style={{ height: height.current }} />;
   }
 
+  const done = () => {
+    // The block stays selected, so that the arrow keys go on from here.
+    selectSlot(slot.current);
+    actions.stopEditing(id);
+  };
   return (
-    <div className="slot" ref={slot} data-id={id}>
+    <div className="slot" ref={slot} tabIndex={-1} data-id={id}>
       <section
         className={isNew ? "block new" : "block"}
         onBlur={(event) => {
@@ -79,7 +86,7 @@ export const BlockView = memo(function BlockView(props: Props) {
           actions.stopEditingAfterClick(id);
         }}
       >
-        <Body {...props} takesFocus={takesFocus.current} />
+        <Body {...props} takesFocus={takesFocus.current} onDone={done} />
         {!isView && (
           <div className="tools">
             <button
@@ -116,7 +123,9 @@ export const BlockView = memo(function BlockView(props: Props) {
   );
 });
 
-function Body({ block, isView, isEditing, actions, takesFocus }: Props & { takesFocus: boolean }) {
+type BodyProps = Props & { takesFocus: boolean; onDone(): void };
+
+function Body({ block, isView, isEditing, actions, takesFocus, onDone }: BodyProps) {
   if (isValidBlock(block)) {
     const { id } = block;
     if (block.type === "text") {
@@ -126,6 +135,8 @@ function Body({ block, isView, isEditing, actions, takesFocus }: Props & { takes
         <TextBlock
           content={content}
           autoFocus={takesFocus}
+          isEditing={isEditing}
+          onDone={onDone}
           onChange={(content) => actions.type(id, { type: "setContent", id, content })}
         />
       );
@@ -137,7 +148,7 @@ function Body({ block, isView, isEditing, actions, takesFocus }: Props & { takes
           isView={isView}
           editing={isEditing}
           onEdit={() => actions.edit(id)}
-          onDone={() => actions.stopEditing(id)}
+          onDone={onDone}
           onChange={(content) => actions.type(id, { type: "setContent", id, content })}
         />
       );

@@ -29,6 +29,8 @@ The JSON text document is the only source of truth. VS Code handles saving, undo
 | `src/keepUnchanged.ts` | Reuses old block objects after `show`, so that only changed blocks redraw |
 | `webview/App.tsx` | The page, keyboard handling, and switching to the diagram editor |
 | `webview/BlockView.tsx`, `near.ts` | One block. Far from the window it is an empty space of the same height |
+| `src/themes.ts`, `webview/theme.ts` | The themes for notes, and the one in use. How to add one is at the top of `src/themes.ts` |
+| `webview/blockKeys.ts` | Escape, Enter and the arrow keys between blocks. The selected block is the slot with the focus |
 | `webview/scrollPlace.ts` | Keeps the page still while guessed heights become real |
 | `webview/TextBlock.tsx`, `richText.ts` | Text blocks, using ProseMirror with one flat list of lines |
 | `webview/ModeSwitch.tsx`, `ViewText.tsx` | The View and Edit switch, and text blocks in View, which have no editor behind them |
@@ -44,6 +46,8 @@ The JSON text document is the only source of truth. VS Code handles saving, undo
 
 - The project was first called Devnote. The repository still has that name, and files ending in `.devnote` or with the type `devnote` must keep working.
 - View must never change a note. The mode is kept in the page state (`vscode.setState`), not in the file, and `isView` is also true for notes from a newer version.
+- The theme is the setting `kurukkanNotes.theme`, never part of the file. The page gets it before each first `show`. Styles for blocks use the variables at the top of `main.css`, so that a theme can change them.
+- A key handled inside a block must call `preventDefault`, or `blockKeys.ts` acts on it as well.
 - A part of markdown that can't be written back the same becomes a `source` node in `markdownDoc.ts` and is edited as markdown. Never let a part drop out: anything the parser has no place for must end up in one. A new kind of node needs a case in the test with made-up documents.
 - Only one markdown block is an editor at a time. The others are plain previews, which keeps long notes fast. Editor and preview must look the same, or the page jumps on a click.
 - `BlockView` is memoised. Passing it a new object or function on each render makes every key press redraw every block. Put new actions in the `actions` object in `App.tsx`, which is made once.

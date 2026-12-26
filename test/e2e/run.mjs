@@ -118,6 +118,21 @@ async function save(window) {
   await until(async () => !(await isDirty(window)), "saved");
 }
 
+async function runCommand(window, search, title) {
+  await window.keyboard.press("Control+Shift+p");
+  const input = window.locator(".quick-input-widget input[type=text]");
+  await input.waitFor();
+  await input.fill(`>${search}`);
+  await window.locator(".quick-input-list .monaco-list-row", { hasText: title }).first().click();
+}
+
+const EXAMPLE_SHAPE = {
+  id: "r", type: "rectangle", x: 0, y: 0, width: 200, height: 100, angle: 0, strokeColor: "#1e1e1e",
+  backgroundColor: "transparent", fillStyle: "solid", strokeWidth: 2, strokeStyle: "solid", roughness: 1, opacity: 100,
+  groupIds: [], frameId: null, roundness: null, seed: 1, version: 1, versionNonce: 1, isDeleted: false,
+  boundElements: null, updated: 1, link: null, locked: false,
+};
+
 const tests = {
   async "write a text note from start to finish"() {
     await writeFile(fileIn("start.kkn"), "");
@@ -776,8 +791,8 @@ const tests = {
     await window.keyboard.press("Control+Shift+p");
     const dialog = window.locator(".quick-input-widget input[type=text]");
     await dialog.waitFor();
-    await dialog.fill(">Kurukkan Notes: Switch");
-    await window.locator(".quick-input-list .focused", { hasText: "Switch Between View and Edit" }).waitFor();
+    await dialog.fill(">Kurukkan Notes: Toggle");
+    await window.locator(".quick-input-list .focused", { hasText: "Toggle View / Edit Mode" }).waitFor();
     await window.keyboard.press("Enter");
     await area.waitFor();
     await frame.locator("h1.title, .page.view").first().waitFor({ state: "detached" });
@@ -996,6 +1011,208 @@ const tests = {
     assert.ok(slowest < 200, "typing keeps up");
     assert.ok(saved < 3000, "saving is quick");
     await app.close();
+  },
+
+  async "move through a note with the keyboard"() {
+    const long = Array.from({ length: 80 }, (_, line) => `Line ${line}  `);
+    const file = JSON.stringify({
+      type: "kurukkan-notes", version: 1, title: "Keys",
+      blocks: [
+        { id: "t1", type: "text", content: ["one", "two"] },
+        { id: "md", type: "markdown", content: ["# Head", "", "- item"] },
+        { id: "other", type: "table" },
+        { id: "dia", type: "diagram", engine: "excalidraw", data: { elements: [EXAMPLE_SHAPE], appState: {}, files: {} } },
+        { id: "long", type: "markdown", content: long },
+        { id: "t2", type: "text", content: ["last"] },
+      ],
+    }, null, 2);
+    await writeFile(fileIn("keys.kkn"), file);
+    const { app, window, problems } = await launch("keys.kkn");
+    const { keyboard } = window;
+    const frame = await editorFrame(window, textBlock);
+    await preview(frame).waitFor();
+    const press = async (...keys) => {
+      for (const key of keys) {
+        await keyboard.press(key);
+        await window.waitForTimeout(150);
+      }
+    };
+    /** The block that is selected, not one that is being typed in. */
+    const selected = () => frame.evaluate(() => document.activeElement.matches(".slot") && document.activeElement.dataset.id);
+    const isView = async () => (await frame.locator(".page.view").count()) === 1;
+
+    // Nothing is selected at first.
+    await frame.locator("input.title").click();
+    await press("Escape", "ArrowDown");
+    assert.equal(await selected(), "t1");
+    await press("ArrowUp");
+    assert.equal(await selected(), "t1", "stays on the first block");
+    await window.screenshot({ path: path.join(shots, "selected.png") });
+    await press("ArrowDown");
+    assert.equal(await selected(), "md");
+    await press("Enter");
+    await frame.getByLabel("Markdown text").waitFor();
+    await press("ArrowUp", "ArrowDown"); // Move the cursor, not between blocks.
+    assert.equal(await selected(), false);
+    await press("Escape");
+    assert.equal(await selected(), "md");
+    assert.equal(await frame.getByLabel("Markdown text").count(), 0);
+    await press("ArrowUp", "Enter", "Escape", "ArrowDown", "ArrowDown", "Enter");
+    assert.equal(await selected(), "other", "a block this version does not know can be passed");
+    await window.waitForTimeout(500);
+    assert.equal(await isDirty(window), false, "moving around changes nothing");
+    assert.equal(await readFile(fileIn("keys.kkn"), "utf8"), file);
+
+    // Typing starts at the end, and later where the cursor was.
+    await press("ArrowUp", "Enter");
+    await keyboard.type("s");
+    await press("ArrowLeft", "Escape", "Enter");
+    await keyboard.type("m");
+    await press("Escape", "ArrowUp", "Enter");
+    await keyboard.type("!");
+    await press("ArrowLeft", "Escape", "Enter");
+    await keyboard.type("?");
+    await press("Escape");
+    assert.equal(await selected(), "t1");
+    await save(window);
+    const { blocks } = await readNote("keys.kkn");
+    assert.deepEqual(blocks[0].content, ["one", "two?!"]);
+    assert.deepEqual(blocks[1].content, ["# Head", "", "- itemms"]);
+
+    // Escape in the table picker closes only the picker.
+    await press("ArrowDown", "Enter");
+    await frame.getByText("+ Table").click();
+    await press("Escape");
+    assert.equal(await frame.locator(".table-size").count(), 0);
+    assert.equal(await frame.getByLabel("Markdown text").count(), 1);
+    await press("Escape");
+
+    // A diagram opens, and its block is selected afterwards.
+    await press("ArrowDown", "ArrowDown", "Enter");
+    await frame.locator(canvas).waitFor();
+    await window.waitForTimeout(1500);
+    assert.equal(await isDirty(window), false, "opening with Enter changes nothing");
+    await press("Escape");
+    assert.equal(await frame.locator(canvas).count(), 1, "Escape belongs to Excalidraw");
+    await frame.getByText("Done").click();
+    await preview(frame).waitFor();
+    assert.equal(await selected(), "dia");
+    // Excalidraw may have tidied the drawing, which counts once a key was pressed there.
+    await window.waitForTimeout(1000);
+    await save(window);
+    await window.waitForTimeout(500);
+    const tidied = await readNote("keys.kkn");
+    assert.deepEqual(tidied.blocks.filter((block) => block.id !== "dia"), blocks.filter((block) => block.id !== "dia"));
+    await frame.getByLabel("Caption").click();
+    await press("Escape");
+    assert.equal(await selected(), "dia");
+
+    // A block taller than the window is scrolled through first.
+    await press("ArrowDown", "ArrowDown", "ArrowDown");
+    assert.equal(await selected(), "long");
+    for (let n = 0; n < 60 && (await selected()) === "long"; n++) await keyboard.press("ArrowDown");
+    assert.equal(await selected(), "t2");
+    assert.ok(await frame.locator('[data-id="t2"]').evaluate((slot) => slot.getBoundingClientRect().top < innerHeight));
+
+    // The same in View, reached with the shortcut. It must not paste.
+    await app.evaluate(({ clipboard }) => clipboard.writeText("PASTED"));
+    await press("Enter", "Control+Shift+v");
+    await until(isView, "view by shortcut");
+    assert.equal(await selected(), "t2", "the block stays selected");
+    await press("Enter"); // Nothing to type in here.
+    for (let n = 0; n < 60 && (await selected()) !== "dia"; n++) await press("ArrowUp");
+    assert.equal(await selected(), "dia");
+    await press("Enter");
+    await frame.locator("dialog[open]").waitFor();
+    await press("Escape");
+    await until(async () => (await frame.locator("dialog[open]").count()) === 0, "closed");
+    assert.equal(await selected(), "dia");
+    await press("Control+Shift+v");
+    await until(async () => !(await isView()), "edit by shortcut");
+    await press("ArrowUp", "ArrowUp", "Enter");
+    await frame.getByLabel("Markdown text").waitFor();
+    await press("Control+Shift+v");
+    await until(isView, "view while typing markdown");
+    await window.waitForTimeout(500);
+    assert.equal(await isDirty(window), false);
+    assert.ok(!/PASTED/.test(await readFile(fileIn("keys.kkn"), "utf8")));
+
+    // The command is there without a note too, and says what it needs.
+    await keyboard.press("Control+n");
+    await window.locator(".tab.active", { hasText: "Untitled" }).waitFor();
+    await runCommand(window, "toggle view", "Kurukkan Notes: Toggle View / Edit Mode");
+    await window.locator(".notification-toast", { hasText: "Open a note" }).waitFor();
+    assert.deepEqual(problems, []);
+    await app.close();
+  },
+
+  async "the Zen theme, in View and Edit"() {
+    const file = JSON.stringify({
+      type: "kurukkan-notes", version: 1, title: "Zen",
+      blocks: [
+        { id: "t", type: "text", content: ["plain"] },
+        { id: "m", type: "markdown", content: ["Run `it`:", "", "```js", "let a = 1;", "```", "", "> quote", "", "| A |", "| --- |", "| 1 |"] },
+        { id: "d", type: "diagram", engine: "excalidraw", data: { elements: [EXAMPLE_SHAPE], appState: {}, files: {} } },
+      ],
+    }, null, 2);
+    await writeFile(fileIn("zen.kkn"), file);
+    let { app, window, problems } = await launch("zen.kkn");
+    let frame = await editorFrame(window, textBlock);
+    /** Which parts have something drawn around or behind them. */
+    const look = async () => {
+      await preview(frame).waitFor();
+      await window.mouse.move(5, 5);
+      await window.waitForTimeout(400);
+      return frame.evaluate(async () => {
+        const style = (selector) => getComputedStyle(document.querySelector(selector));
+        const none = "rgba(0, 0, 0, 0)";
+        const boxes = [".text", ".markdown pre", ".markdown p code", ".markdown blockquote"].filter((each) => style(each).backgroundColor !== none);
+        if (style("button.preview").borderTopColor !== none) boxes.push("diagram border");
+        const image = document.querySelector(".preview img");
+        await image.decode();
+        const canvas = Object.assign(document.createElement("canvas"), { width: 20, height: 20 });
+        const context = canvas.getContext("2d");
+        context.drawImage(image, 0, 0);
+        if (context.getImageData(2, 2, 1, 1).data[3] > 0) boxes.push("diagram background");
+        return { boxes, table: style(".markdown td").borderLeftWidth !== "0px" && style(".markdown td").borderLeftColor !== none };
+      });
+    };
+    const all = [".text", ".markdown pre", ".markdown p code", ".markdown blockquote", "diagram border", "diagram background"];
+    const mode = (name) => frame.locator(".switch").getByText(name).click();
+    const pick = async (name) => {
+      await runCommand(window, "Change Theme", "Kurukkan Notes: Change Theme");
+      await window.locator(".quick-input-list .monaco-list-row", { hasText: name }).click();
+      await until(() => frame.evaluate((id) => document.body.dataset.theme === id, name.toLowerCase()), `theme ${name}`);
+    };
+    assert.deepEqual(await look(), { boxes: all, table: true });
+    await pick("Zen");
+    assert.deepEqual(await look(), { boxes: [], table: true });
+    await window.screenshot({ path: path.join(shots, "zen-edit.png") });
+    await mode("View");
+    assert.deepEqual(await look(), { boxes: [], table: true });
+    await window.screenshot({ path: path.join(shots, "zen-view.png") });
+    assert.equal(await isDirty(window), false, "the theme is not part of the note");
+    await app.close();
+
+    // Kept after a restart. Also in a light window, and after a change of tab.
+    const settings = JSON.parse(await readFile(path.join(work, "user/User/settings.json"), "utf8"));
+    assert.equal(settings["kurukkanNotes.theme"], "zen");
+    await setSettings({ "kurukkanNotes.theme": "zen", "workbench.colorTheme": "Default Light Modern" });
+    ({ app, window, problems } = await launch("zen.kkn"));
+    frame = await editorFrame(window, textBlock);
+    assert.deepEqual(await look(), { boxes: [], table: true });
+    await window.screenshot({ path: path.join(shots, "zen-light.png") });
+    await window.keyboard.press("Control+n");
+    await window.locator(".tab.active", { hasText: "Untitled" }).waitFor();
+    await window.locator(".tab", { hasText: "zen.kkn" }).click();
+    frame = await editorFrame(window, textBlock);
+    assert.deepEqual(await look(), { boxes: [], table: true });
+    await pick("Default");
+    assert.deepEqual(await look(), { boxes: all, table: true });
+    assert.equal(await readFile(fileIn("zen.kkn"), "utf8"), file);
+    assert.deepEqual(problems, []);
+    await app.close();
+    await setSettings({});
   },
 
   async "a broken file is shown as an error and left alone"() {

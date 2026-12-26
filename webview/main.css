@@ -1,4 +1,13 @@
 /* Colours and fonts come from the VS Code theme. */
+
+/* What the themes for notes change. They are at the end of this file. */
+body {
+  --block-background: var(--vscode-textCodeBlock-background);
+  --quote-background: var(--vscode-textBlockQuote-background);
+  --block-border: var(--vscode-widget-border, var(--vscode-input-border, #8884));
+  --block-border-hover: var(--vscode-focusBorder);
+}
+
 html,
 body,
 #root {
@@ -100,6 +109,23 @@ h1.title {
   position: relative;
 }
 
+/* The selected block has the focus. A line beside it shows which one it is. */
+.slot {
+  outline: none;
+  scroll-margin: 16px 0;
+}
+
+.slot:focus-visible > .block::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -12px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--vscode-focusBorder);
+}
+
 .view .slot {
   padding-bottom: 18px;
 }
@@ -122,7 +148,7 @@ h1.title {
   padding: 10px 12px;
   border: 1px solid transparent;
   border-radius: 4px;
-  background: var(--vscode-textCodeBlock-background);
+  background: var(--block-background);
   color: var(--vscode-editor-foreground);
 }
 
@@ -326,13 +352,13 @@ button.preview {
   min-height: 90px;
   padding: 0;
   overflow: hidden;
-  border: 1px solid var(--vscode-widget-border, var(--vscode-input-border, #8884));
+  border: 1px solid var(--block-border);
   background: transparent;
   color: var(--vscode-descriptionForeground);
 }
 
 button.preview:hover:enabled {
-  border-color: var(--vscode-focusBorder);
+  border-color: var(--block-border-hover);
   background: transparent;
 }
 
@@ -423,7 +449,7 @@ figcaption {
 
 /* An outline, because code reaches the edge and would cover a border. */
 .markdown.editable:hover:not(:focus-visible) {
-  outline: 1px solid var(--vscode-widget-border, var(--vscode-input-border, #8884));
+  outline: 1px solid var(--block-border);
   outline-offset: -1px;
 }
 
@@ -513,7 +539,7 @@ figcaption {
   margin: 0.8em 0;
   padding: 0 13px 0 10px;
   border-left: 3px solid var(--vscode-textBlockQuote-border);
-  background: var(--vscode-textBlockQuote-background);
+  background: var(--quote-background);
 }
 
 .markdown table {
@@ -532,7 +558,7 @@ figcaption {
 .markdown code {
   padding: 1px 4px;
   border-radius: 3px;
-  background: var(--vscode-textCodeBlock-background);
+  background: var(--block-background);
   color: inherit;
   font-family: var(--vscode-editor-font-family);
   font-size: var(--vscode-editor-font-size);
@@ -542,7 +568,7 @@ figcaption {
   overflow-x: auto;
   padding: 10px 13px;
   border-radius: 4px;
-  background: var(--vscode-textCodeBlock-background);
+  background: var(--block-background);
 }
 
 .markdown pre code {
@@ -623,4 +649,21 @@ body.vscode-high-contrast-light {
 
 .hljs-strong {
   font-weight: 700;
+}
+
+/* Zen: everything blends into the page. Tables keep their lines. */
+body[data-theme="zen"] {
+  --block-background: transparent;
+  --quote-background: transparent;
+  --block-border: transparent;
+  --block-border-hover: transparent;
+}
+
+[data-theme="zen"] .markdown :not(pre) > code {
+  padding: 0;
+}
+
+/* An empty note still shows how to start. */
+[data-theme="zen"] .slot ~ .add.always:not(:hover, :focus-within) {
+  opacity: 0;
 }

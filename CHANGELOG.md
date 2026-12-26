@@ -2,6 +2,18 @@
 
 What changed in each version, newest first. The layout follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers follow [Semantic Versioning](https://semver.org).
 
+## [0.10.0] - 2026-12-26
+
+### Added
+
+- Themes. The command **Kurukkan Notes: Change Theme** offers the usual look and **Zen**, where text, code and diagrams have no background or border and blend into the page.
+- Move through a note with the keyboard: Escape stops typing and keeps the block selected, Up and Down select another block, and Enter types in it or opens the diagram. Up and Down work in View too.
+- `Ctrl+Shift+V` (`Cmd+Shift+V` on a Mac) switches between View and Edit. It no longer pastes without formatting in a markdown block.
+
+### Changed
+
+- The command to switch is now called **Toggle View / Edit Mode**, and is always in the Command Palette. It was missing when another tab was in front of the note.
+
 ## [0.9.0] - 2026-12-25
 
 ### Added

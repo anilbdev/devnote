@@ -5,10 +5,12 @@ import { keepUnchanged } from "../src/keepUnchanged";
 import type { ToPage } from "../src/messages";
 import { applyOperation, type Operation, type Scene } from "../src/operations";
 import { type Actions, AddBlock, BlockView } from "./BlockView";
+import { onBlockKey, selectSlot, slotOf } from "./blockKeys";
 import { ModeSwitch } from "./ModeSwitch";
 import { drawSelected } from "./near";
 import { Outbox } from "./outbox";
 import { currentPlace, keepPlace, scrollToPlace } from "./scrollPlace";
+import { showTheme } from "./theme";
 import { pageState, remember, vscode } from "./vscode";
 
 // Loaded only when a diagram is opened, so that notes open quickly.
@@ -28,10 +30,12 @@ export function App() {
   /** The diagram being drawn, with what Cancel should bring back. */
   const [openDiagram, setOpenDiagram] = useState<{ id: string; before: Scene; isNew: boolean }>();
   const [newBlock, setNewBlock] = useState<string>();
-  /** The markdown block being edited. */
+  /** The markdown block being edited, or the text block where Enter started typing. */
   const [editing, setEditing] = useState<string>();
   const [wantsView, setWantsView] = useState(() => pageState().isView ?? false);
   const drawing = useRef(false);
+  /** The diagram that was open last, to select its block when the page comes back. */
+  const lastDiagram = useRef<string>(undefined);
   const pointerDown = useRef(false);
   const page = useRef<HTMLElement>(null);
 
@@ -87,6 +91,8 @@ export function App() {
     // The switch is not there while drawing.
     if (drawing.current || next === viewing.current) return;
     outbox.sendPending();
+    // The editor goes away. Its block stays selected.
+    selectSlot(slotOf(document.activeElement));
     remember({ isView: next });
     const change = () =>
       flushSync(() => {
@@ -106,6 +112,8 @@ export function App() {
         vscode.postMessage({ type: "flushed", request: data.request, operations });
       } else if (data.type === "toggleView") {
         showMode(!viewing.current);
+      } else if (data.type === "theme") {
+        showTheme(data.theme);
       } else {
         outbox.clear();
         const { doc, readOnly } = data;
@@ -116,11 +124,29 @@ export function App() {
         }));
       }
     };
+    /** Enter on a selected block. */
+    const start = (slot: HTMLElement) => {
+      const diagram = slot.querySelector<HTMLElement>("button.preview");
+      if (diagram) diagram.click();
+      else if (viewing.current || !slot.dataset.id || slot.querySelector(".card")) return false;
+      else actions.edit(slot.dataset.id);
+      return true;
+    };
     const onKey = (event: KeyboardEvent) => {
-      if (!event.ctrlKey && !event.metaKey) return;
+      if (!event.ctrlKey && !event.metaKey) {
+        if (drawing.current || !onBlockKey(event, start)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
       // Shortcuts such as undo and close tab must not run ahead of the last typing.
       outbox.sendPending();
       const key = event.key.toLowerCase();
+      if (key === "v" && event.shiftKey && !drawing.current) {
+        // VS Code switches between View and Edit. The browser would also paste.
+        event.preventDefault();
+        return;
+      }
       const isUndo = key === "z" || key === "y";
       // VS Code acts on every key that gets past this page. Excalidraw has its own undo
       // and shortcuts, which have already run, so VS Code must not act on those too.
@@ -202,12 +228,17 @@ export function App() {
     (block): block is DiagramBlock => !shown.readOnly && block.id === openDiagram?.id,
   );
   drawing.current = diagram !== undefined;
+  if (diagram) lastDiagram.current = diagram.id;
 
   const showsPage = shown !== undefined && !diagram;
   useEffect(() => {
     // Coming back from a drawing, or from another tab, which makes VS Code reload the page.
     const place = pageState().place;
     if (showsPage && place) scrollToPlace(page.current!, place);
+    if (showsPage && lastDiagram.current) {
+      selectSlot(page.current!.querySelector<HTMLElement>(`.slot[data-id="${CSS.escape(lastDiagram.current)}"]`));
+      lastDiagram.current = undefined;
+    }
   }, [showsPage]);
 
   if (!shown) return null;

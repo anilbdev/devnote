@@ -37,7 +37,20 @@ Any file ending in `.kkn` opens in this editor. So do `.devnote` files, from bef
 
 ![The diagram editor](images/diagram.png)
 
-**View and Edit.** Notes open in Edit. Press **View** at the top right to read: text and markdown show formatted, diagrams show as pictures, and nothing can be changed by accident. Click a diagram to see it larger, and press Escape to go back. The command **Kurukkan Notes: Switch Between View and Edit** does the same as the buttons, and you can give it a keyboard shortcut in VS Code.
+**View and Edit.** Notes open in Edit. Press **View** at the top right to read: text and markdown show formatted, diagrams show as pictures, and nothing can be changed by accident. Click a diagram to see it larger, and press Escape to go back. `Ctrl+Shift+V` (`Cmd+Shift+V` on a Mac) and the command **Kurukkan Notes: Toggle View / Edit Mode** do the same as the buttons.
+
+**Themes.** The command **Kurukkan Notes: Change Theme** changes how all your notes look. **Zen** takes away the backgrounds and borders of blocks, so that text, code and diagrams blend into the page. The theme is a VS Code setting and is not saved in the notes.
+
+**Keyboard.** Press Escape to stop typing in a block. The block stays selected, with a line at its left.
+
+| Key | What it does |
+| --- | --- |
+| Up and Down | Select the block above or below. A block taller than the window scrolls first |
+| Enter | Type in the selected block, or open the selected diagram |
+| Escape | Stop typing |
+| `Ctrl+Shift+V` (`Cmd+Shift+V`) | Switch between View and Edit |
+
+You can change the last one in VS Code under **Keyboard Shortcuts**.
 
 **Everything else.** Move blocks up and down or delete them with the buttons that show when you point at a block. Undo, redo, save and auto save work as in any other VS Code editor. Long notes stay quick, because only the part near the window is drawn.
 
