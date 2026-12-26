@@ -1,14 +1,11 @@
 import type { Command, EditorState } from "prosemirror-state";
 
 export type Button = {
+  /** One of the pictures in icons.ts. */
   icon: string;
-  /** A word shown before the button, for a group where the icons alone say too little. */
-  label?: string;
   title: string;
   /** Such as "Mod-B", where Mod is Cmd on a Mac and Ctrl elsewhere. */
   keys?: string;
-  /** Shows the icon the way the button makes text look. */
-  look?: "bold" | "italic" | "strike" | "code";
   run: Command;
   isOn?(state: EditorState): boolean;
 };

@@ -8,6 +8,13 @@ describe("renderMarkdown", () => {
     for (const tag of ["<h1>A</h1>", "<li>b</li>", "<td>d</td>"]) expect(html).toContain(tag);
   });
 
+  it("adds a copy button to every kind of code block, and to nothing else", () => {
+    const buttons = (source: string) => renderMarkdown(source).split('class="copy"').length - 1;
+    expect(buttons("```\na\n```\n\ntext\n\n    b\n\n- c\n\n  ```js\n  d\n  ```")).toBe(3);
+    expect(buttons("import os\nprint(os.name)")).toBe(1);
+    expect(buttons("Only `inline` code")).toBe(0);
+  });
+
   it("highlights code in a known language", () => {
     expect(renderMarkdown("```ts\nconst a = 1;\n```")).toContain('class="hljs-keyword">const');
   });
@@ -27,7 +34,7 @@ describe("renderMarkdown", () => {
       'x = 5\nif x > 3:\n    print("big")',
       'const a = await fetch("/x");\nif (a.ok) {\n  console.log(a);\n}',
     ]) {
-      const html = renderMarkdown(code);
+      const html = /<pre>.*<\/pre>/s.exec(renderMarkdown(code))![0];
       expect(html).toMatch(/^<pre><code>.*hljs-/s);
       expect(html.replace(/<[^>]+>/g, "").replaceAll("&quot;", '"').replaceAll("&gt;", ">")).toBe(code);
     }

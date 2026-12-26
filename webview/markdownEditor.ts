@@ -20,7 +20,9 @@ import {
 } from "prosemirror-tables";
 import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
 import { type ButtonGroup, hasMark } from "./buttons";
+import { codeBox } from "./copyCode";
 import { highlight } from "./highlight";
+import * as icons from "./icons";
 import { markdownToDoc, schema, wereTogether } from "./markdownDoc";
 
 const { nodes, marks } = schema;
@@ -63,6 +65,31 @@ const colours = new Plugin({
         return false;
       });
       return DecorationSet.create(doc, all);
+    },
+  },
+});
+
+// The copy button
+
+const copyButtons = new Plugin({
+  props: {
+    nodeViews: {
+      code_block() {
+        const { box, code, button } = codeBox();
+        return {
+          dom: box,
+          contentDOM: code,
+          stopEvent: (event) => button.contains(event.target as globalThis.Node),
+          // The button changes when it is clicked. That is not typing.
+          ignoreMutation: (mutation) => mutation.type !== "selection" && !code.contains(mutation.target),
+        };
+      },
+    },
+    /** Marks the code the cursor is in, which shows its button. */
+    decorations(state) {
+      if (!currentCode(state)) return null;
+      const { $from } = state.selection;
+      return DecorationSet.create(state.doc, [Decoration.node($from.before(), $from.after(), { class: "current" })]);
     },
   },
 });
@@ -131,16 +158,16 @@ export const insertTable =
 
 export const tableButtons: ButtonGroup[] = [
   [
-    { label: "Row", icon: "↑", title: "Add a row above", run: addRowBefore },
-    { icon: "↓", title: "Add a row below", run: addRowAfter },
-    { icon: "✕", title: "Delete the row", run: deleteRow },
+    { icon: icons.ROW_ABOVE, title: "Add a row above", run: addRowBefore },
+    { icon: icons.ROW_BELOW, title: "Add a row below", run: addRowAfter },
+    { icon: icons.DELETE_ROW, title: "Delete the row", run: deleteRow },
   ],
   [
-    { label: "Column", icon: "←", title: "Add a column to the left", run: addColumnBefore },
-    { icon: "→", title: "Add a column to the right", run: addColumnAfter },
-    { icon: "✕", title: "Delete the column", run: deleteColumn },
+    { icon: icons.COLUMN_LEFT, title: "Add a column to the left", run: addColumnBefore },
+    { icon: icons.COLUMN_RIGHT, title: "Add a column to the right", run: addColumnAfter },
+    { icon: icons.DELETE_COLUMN, title: "Delete the column", run: deleteColumn },
   ],
-  [{ label: "Table", icon: "✕", title: "Delete the table", run: deleteTable }],
+  [{ icon: icons.DELETE_TABLE, title: "Delete the table", run: deleteTable }],
 ];
 
 /** Keeps the document one that markdown can hold. */
@@ -250,25 +277,28 @@ const strike = toggleMark(marks.strike!, null, { removeWhenPresent: false });
 
 export const markdownButtons: ButtonGroup[] = [
   [
-    { icon: "B", title: "Bold", keys: "Mod-B", look: "bold", run: bold, isOn: hasMark("strong") },
-    { icon: "I", title: "Italic", keys: "Mod-I", look: "italic", run: italic, isOn: hasMark("em") },
-    { icon: "S", title: "Strikethrough", keys: "Mod-Alt-X", look: "strike", run: strike, isOn: hasMark("strike") },
-    { icon: "<>", title: "Code in a line", keys: "Mod-E", look: "code", run: toggleMark(marks.code!), isOn: hasMark("code") },
+    { icon: icons.BOLD, title: "Bold", keys: "Mod-B", run: bold, isOn: hasMark("strong") },
+    { icon: icons.ITALIC, title: "Italic", keys: "Mod-I", run: italic, isOn: hasMark("em") },
+    { icon: icons.STRIKE, title: "Strikethrough", keys: "Mod-Alt-X", run: strike, isOn: hasMark("strike") },
+    { icon: icons.INLINE_CODE, title: "Code in a line", keys: "Mod-E", run: toggleMark(marks.code!), isOn: hasMark("code") },
   ],
-  [1, 2, 3].map((level) => ({
-    icon: `H${level}`,
-    title: `Heading ${level}`,
-    run: toggleBlock(nodes.heading!, { level }),
-    isOn: has(nodes.heading!, { level }),
-  })),
+  [icons.HEADING_1, icons.HEADING_2, icons.HEADING_3].map((icon, index) => {
+    const level = index + 1;
+    return {
+      icon,
+      title: `Heading ${level}`,
+      run: toggleBlock(nodes.heading!, { level }),
+      isOn: has(nodes.heading!, { level }),
+    };
+  }),
   [
-    { icon: "•", title: "Bullet list", run: toggleList(nodes.bullet_list!), isOn: has(nodes.bullet_list!) },
-    { icon: "1.", title: "Numbered list", run: toggleList(nodes.ordered_list!), isOn: has(nodes.ordered_list!) },
-    { icon: "❝", title: "Quote", run: toggleQuote, isOn: has(nodes.blockquote!) },
-    { icon: "―", title: "Line", run: insertLine },
+    { icon: icons.BULLET_LIST, title: "Bullet list", run: toggleList(nodes.bullet_list!), isOn: has(nodes.bullet_list!) },
+    { icon: icons.NUMBERED_LIST, title: "Numbered list", run: toggleList(nodes.ordered_list!), isOn: has(nodes.ordered_list!) },
+    { icon: icons.QUOTE, title: "Quote", run: toggleQuote, isOn: has(nodes.blockquote!) },
+    { icon: icons.LINE, title: "Line", run: insertLine },
   ],
   [
-    { icon: "{ }", title: "Code snippet", keys: "Mod-Shift-B", look: "code", run: toggleBlock(nodes.code_block!), isOn: has(nodes.code_block!) },
+    { icon: icons.CODE_SNIPPET, title: "Code snippet", keys: "Mod-Shift-B", run: toggleBlock(nodes.code_block!), isOn: has(nodes.code_block!) },
   ],
 ];
 
@@ -360,7 +390,7 @@ const keys = keymap({
   Backspace: undoInputRule,
 });
 
-export const plugins = [typing, keys, keymap(baseKeymap), tableEditing(), tidy, colours];
+export const plugins = [typing, keys, keymap(baseKeymap), tableEditing(), tidy, colours, copyButtons];
 
 // Pasting
 

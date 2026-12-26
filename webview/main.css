@@ -31,7 +31,7 @@ button.primary {
   color: var(--vscode-button-foreground);
 }
 
-button:not(.primary, [aria-pressed="true"]):hover:enabled {
+button:not(.primary, [aria-pressed="true"], .bar [aria-expanded="true"]):hover:enabled {
   background: var(--vscode-button-secondaryHoverBackground);
 }
 
@@ -224,34 +224,24 @@ h1.title {
 
 .bar button {
   min-width: 26px;
-  padding: 2px 7px;
+  padding: 4px 6px;
   border-color: transparent;
 }
 
-.bar button:not([aria-pressed="true"]) {
+button > svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.bar button:not([aria-pressed="true"], [aria-expanded="true"]) {
   background: transparent;
   color: var(--vscode-foreground);
 }
 
-.bar button[aria-pressed="true"] {
+.bar button:is([aria-pressed="true"], [aria-expanded="true"]) {
   background: var(--vscode-button-background);
   color: var(--vscode-button-foreground);
-}
-
-.bar .bold {
-  font-weight: 700;
-}
-
-.bar .italic {
-  font-style: italic;
-}
-
-.bar .strike {
-  text-decoration: line-through;
-}
-
-.bar .code {
-  font-family: var(--vscode-editor-font-family);
 }
 
 .bar select,
@@ -463,6 +453,7 @@ figcaption {
 }
 
 /* Boxes line up with the edges of text blocks and diagrams, and the words in them with other words. */
+.markdown > div > .code,
 .markdown > div > pre,
 .markdown > div > table,
 .markdown > div > blockquote {
@@ -569,6 +560,69 @@ figcaption {
   padding: 10px 13px;
   border-radius: 4px;
   background: var(--block-background);
+}
+
+/* The code and its button share one place, so that the button can stay in view beside long code. */
+.markdown .code {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 1em 0;
+}
+
+.code > * {
+  grid-area: 1 / 1;
+}
+
+.markdown .code > pre {
+  margin: 0;
+}
+
+/* Below the View and Edit switch. */
+.copy {
+  position: sticky;
+  top: 48px;
+  /* The hint goes over the buttons of the block. */
+  z-index: 2;
+  align-self: start;
+  justify-self: end;
+  margin: 4px;
+  padding: 4px;
+  border-color: var(--vscode-widget-border, var(--vscode-input-border, #8884));
+  background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+  color: var(--vscode-foreground);
+  opacity: 0;
+  user-select: none;
+  white-space: normal;
+}
+
+.code:hover > .copy,
+.code.current > .copy,
+.copy:focus-visible,
+.copy[aria-label="Copied"] {
+  opacity: 1;
+}
+
+.copy[aria-label="Copied"] > svg:first-child,
+.copy:not([aria-label="Copied"]) > svg:last-child {
+  display: none;
+}
+
+.copy[aria-label="Copied"] {
+  color: var(--vscode-testing-iconPassed, #73c991);
+}
+
+.copy:is(:hover, :focus-visible)::after {
+  content: attr(aria-label);
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  padding: 2px 7px;
+  border: 1px solid var(--vscode-widget-border, var(--vscode-input-border, #8884));
+  border-radius: 4px;
+  background: var(--vscode-editorHoverWidget-background, var(--vscode-editor-background));
+  color: var(--vscode-foreground);
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .markdown pre code {

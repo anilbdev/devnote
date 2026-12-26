@@ -1,6 +1,7 @@
 import { EditorState, TextSelection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { FORMAT, LINK, TABLE } from "./icons";
 import { docToMarkdown, markdownToDoc, takeSource } from "./markdownDoc";
 import {
   currentCode,
@@ -16,7 +17,7 @@ import {
   tableButtons,
 } from "./markdownEditor";
 import { replaceChanged } from "./replaceChanged";
-import { Bar, Buttons, showKeys, toolbarKey } from "./Toolbar";
+import { Bar, Buttons, IconButton, toolbarKey } from "./Toolbar";
 import { toggleToolbar, useShowsToolbar } from "./vscode";
 
 /** Where the block was clicked, in the window. */
@@ -143,22 +144,20 @@ export function FormattedMarkdown(props: Props) {
         {view && state && (
           <>
             <span className="group">
-              <button
-                type="button"
-                aria-pressed={showsToolbar}
-                title={`${showsToolbar ? "Hide" : "Show"} formatting (${showKeys("Mod-Shift-X")})`}
+              <IconButton
+                icon={FORMAT}
+                title={showsToolbar ? "Hide formatting" : "Show formatting"}
+                keys="Mod-Shift-X"
+                aria-expanded={showsToolbar}
                 onClick={toggleToolbar}
-              >
-                Format
-              </button>
+              />
               {!inTable(state) && (
-                <button
-                  type="button"
+                <IconButton
+                  icon={TABLE}
+                  title="Add a table"
                   aria-expanded={popup === "table"}
                   onClick={() => setPopup(popup === "table" ? undefined : "table")}
-                >
-                  + Table
-                </button>
+                />
               )}
               {children}
             </span>
@@ -166,15 +165,14 @@ export function FormattedMarkdown(props: Props) {
               <>
                 <Buttons view={view} state={state} groups={markdownButtons} />
                 <span className="group">
-                  <button
-                    type="button"
+                  <IconButton
+                    icon={LINK}
+                    title={currentLink(state) === undefined ? "Add a link" : "Change the link"}
                     aria-expanded={popup === "link"}
                     aria-pressed={currentLink(state) !== undefined}
                     disabled={!setLink("")(state)}
                     onClick={() => setPopup(popup === "link" ? undefined : "link")}
-                  >
-                    Link
-                  </button>
+                  />
                 </span>
               </>
             )}

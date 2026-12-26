@@ -37,7 +37,8 @@ The JSON text document is the only source of truth. VS Code handles saving, undo
 | `webview/MarkdownBlock.tsx`, `renderMarkdown.ts`, `highlight.ts` | Markdown blocks, their preview, code colours, and guessing the language |
 | `webview/markdownDoc.ts` | Markdown to a ProseMirror document and back. Parts that were not edited keep their exact source |
 | `webview/FormattedMarkdown.tsx`, `markdownEditor.ts` | Typing in formatted markdown: keys, typing shortcuts, tables, pasting |
-| `webview/Toolbar.tsx`, `buttons.ts`, `vscode.ts` | The bar above a block, and what is kept while the tab is open |
+| `webview/copyCode.ts` | The copy button on code blocks. The preview and the editor share it, and one listener handles all clicks |
+| `webview/Toolbar.tsx`, `buttons.ts`, `icons.ts`, `vscode.ts` | The bar above a block, its pictures (from Lucide or drawn there), and what is kept while the tab is open |
 | `webview/DiagramBlock.tsx`, `drawPreview.ts` | The diagram preview, and the larger picture in View. Drawn pictures are kept by their `data` object |
 | `webview/DiagramEditor.tsx`, `shrinkImage.ts` | The Excalidraw editor, and pasted pictures to WebP |
 | `esbuild.mjs`, `scripts/notices.mjs` | The build, bundled fonts and licence notices |

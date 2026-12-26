@@ -6,6 +6,7 @@ import type { ToPage } from "../src/messages";
 import { applyOperation, type Operation, type Scene } from "../src/operations";
 import { type Actions, AddBlock, BlockView } from "./BlockView";
 import { onBlockKey, selectSlot, slotOf } from "./blockKeys";
+import { handleCopyButtons } from "./copyCode";
 import { ModeSwitch } from "./ModeSwitch";
 import { drawSelected } from "./near";
 import { Outbox } from "./outbox";
@@ -202,6 +203,9 @@ export function App() {
       window.removeEventListener("pointercancel", onUp, true);
     };
   }, []);
+
+  // Through VS Code, because the browser only copies while the page has the focus.
+  useEffect(() => handleCopyButtons((text) => vscode.postMessage({ type: "copy", text })), []);
 
   // Pasting outside a text field adds the whole text as one markdown block.
   useEffect(() => {
