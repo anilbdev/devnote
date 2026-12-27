@@ -8,6 +8,38 @@ body {
   --block-border-hover: var(--vscode-focusBorder);
 }
 
+/* Text colours and highlights. The light ones are also in copyText.ts. All can be read on each other. */
+body {
+  --color-red: #ff9a8f;
+  --color-orange: #ffb266;
+  --color-green: #89d78f;
+  --color-blue: #8ec5ff;
+  --color-purple: #dcaaff;
+  --highlight-yellow: #524500;
+  --highlight-green: #1c4a2c;
+  --highlight-blue: #1b4069;
+  --highlight-pink: #642344;
+}
+
+body.vscode-light,
+body.vscode-high-contrast-light,
+body[data-copying] {
+  --color-red: #b3261e;
+  --color-orange: #8f4700;
+  --color-green: #1b6b2a;
+  --color-blue: #0b57b0;
+  --color-purple: #7a2fa0;
+  --highlight-yellow: #ffe873;
+  --highlight-green: #b5ebba;
+  --highlight-blue: #bcdcff;
+  --highlight-pink: #ffcade;
+}
+
+/* While text is being copied in View. */
+body[data-copying] {
+  --vscode-editor-foreground: #1f1f1f;
+}
+
 html,
 body,
 #root {
@@ -156,6 +188,73 @@ h1.title {
   font-weight: 700;
 }
 
+.text [data-heading] {
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.text [data-heading="1"] {
+  font-size: 1.6em;
+}
+
+.text [data-heading="2"] {
+  font-size: 1.35em;
+}
+
+.text [data-heading="3"] {
+  font-size: 1.15em;
+}
+
+.text [data-color="red"],
+.bar .popup .color-red {
+  color: var(--color-red);
+}
+
+.text [data-color="orange"],
+.bar .popup .color-orange {
+  color: var(--color-orange);
+}
+
+.text [data-color="green"],
+.bar .popup .color-green {
+  color: var(--color-green);
+}
+
+.text [data-color="blue"],
+.bar .popup .color-blue {
+  color: var(--color-blue);
+}
+
+.text [data-color="purple"],
+.bar .popup .color-purple {
+  color: var(--color-purple);
+}
+
+.text mark {
+  background: none;
+  color: inherit;
+}
+
+.text [data-highlight="yellow"],
+.popup .highlight-yellow > svg {
+  background: var(--highlight-yellow);
+}
+
+.text [data-highlight="green"],
+.popup .highlight-green > svg {
+  background: var(--highlight-green);
+}
+
+.text [data-highlight="blue"],
+.popup .highlight-blue > svg {
+  background: var(--highlight-blue);
+}
+
+.text [data-highlight="pink"],
+.popup .highlight-pink > svg {
+  background: var(--highlight-pink);
+}
+
 .text[data-empty]::before {
   content: "Type here";
   position: absolute;
@@ -265,6 +364,21 @@ button > svg {
   border-radius: 6px;
   background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
   box-shadow: 0 2px 8px var(--vscode-widget-shadow, #0005);
+}
+
+.menu {
+  position: relative;
+}
+
+.menu .popup {
+  gap: 2px;
+  padding: 3px;
+}
+
+/* The colour itself has to stay visible on the choice in use. */
+.bar .popup button[class][aria-pressed="true"] {
+  border-color: var(--vscode-focusBorder);
+  background: transparent;
 }
 
 .popup input {

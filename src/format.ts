@@ -1,9 +1,9 @@
-/** The .kkn file format, versions 1 and 2. No VS Code or browser dependencies. */
+/** The .kkn file format, versions 1 to 3. No VS Code or browser dependencies. */
 
 import { isValidLine, type Line } from "./text";
 
-/** Version 2 added formatted lines in text blocks. */
-export const FORMAT_VERSION = 2;
+/** Version 2 added formatted lines in text blocks, and version 3 headings and colours in them. */
+export const FORMAT_VERSION = 3;
 
 /** Fields this version does not know about are kept as they are. */
 type Extra = { [key: string]: unknown };

@@ -2,6 +2,18 @@
 
 What changed in each version, newest first. The layout follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers follow [Semantic Versioning](https://semver.org).
 
+## [0.12.0] - 2026-12-27
+
+### Added
+
+- Headings, text colours and a highlighter in text blocks, from three new icons in the toolbar. The colours change with your VS Code theme so that they stay easy to read.
+- Text copied from a text block keeps its colours, headings and lists when you paste it into apps that accept formatting, such as Word or Gmail.
+
+### Changed
+
+- The toolbar of a text block shows by itself while you type in it. `Ctrl+Shift+X` (`Cmd+Shift+X` on a Mac) hides it for as long as the note is open, and no longer affects the toolbar of markdown blocks.
+- The file format is now version 3. A note gets it only once it has a heading or a colour in a text block. Older versions of the extension open such a note as read-only.
+
 ## [0.11.0] - 2026-12-26
 
 ### Added

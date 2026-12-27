@@ -170,7 +170,11 @@ export function App() {
       if (!drawing.current && page.current) remember({ place: currentPlace(page.current) });
     };
     const onCopy = () => {
-      if (viewing.current) drawSelected();
+      if (!viewing.current) return;
+      drawSelected();
+      // The browser copies text with the colours it has now. Other apps show it on white.
+      document.body.dataset.copying = "";
+      setTimeout(() => delete document.body.dataset.copying);
     };
     window.addEventListener("message", onMessage);
     document.addEventListener("keydown", onKey);

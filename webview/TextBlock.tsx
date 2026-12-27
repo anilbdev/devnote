@@ -3,10 +3,11 @@ import { EditorState, Selection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Line } from "../src/text";
+import { copySerializer } from "./copyText";
 import { replaceChanged } from "./replaceChanged";
 import { docToLines, linesToDoc, plugins, sliceToText, textButtons } from "./richText";
-import { Toolbar, toolbarKey } from "./Toolbar";
-import { useShowsToolbar } from "./vscode";
+import { textToolbarKey, Toolbar } from "./Toolbar";
+import { useShowsTextToolbar } from "./vscode";
 
 type Props = {
   content: Line[];
@@ -18,7 +19,7 @@ type Props = {
   onChange(content: Line[]): void;
 };
 
-/** Text with lists, bold, italic and strikethrough. Everything else shows as typed. */
+/** Text with headings, lists, colours, bold, italic and strikethrough. Everything else shows as typed. */
 export function TextBlock(props: Props) {
   const { content, autoFocus, isEditing } = props;
   const host = useRef<HTMLDivElement>(null);
@@ -29,7 +30,7 @@ export function TextBlock(props: Props) {
   const shown = useRef(content);
   /** Whether the cursor has a place to come back to. */
   const hadFocus = useRef(false);
-  const showsToolbar = useShowsToolbar();
+  const showsToolbar = useShowsTextToolbar();
   const [hasFocus, setHasFocus] = useState(false);
   /** The state the toolbar shows. Kept only while there is one, so that typing stays quick. */
   const [state, setState] = useState<EditorState>();
@@ -39,7 +40,7 @@ export function TextBlock(props: Props) {
 
   useLayoutEffect(() => {
     const editor = new EditorView(host.current!, {
-      state: EditorState.create({ doc: linesToDoc(shown.current), plugins: [toolbarKey, ...plugins] }),
+      state: EditorState.create({ doc: linesToDoc(shown.current), plugins: [textToolbarKey, ...plugins] }),
       attributes: {
         class: "text",
         role: "textbox",
@@ -48,6 +49,7 @@ export function TextBlock(props: Props) {
         spellcheck: "false",
       },
       clipboardTextSerializer: sliceToText,
+      clipboardSerializer: copySerializer,
       handlePaste(self, event) {
         // Text copied from a text block keeps its formatting. Other text arrives as typed.
         const clipboard = event.clipboardData;
@@ -122,5 +124,5 @@ export function TextBlock(props: Props) {
 function markEmpty(view: EditorView) {
   const { doc } = view.state;
   const isEmpty = doc.childCount === 1 && doc.firstChild!.content.size === 0;
-  view.dom.toggleAttribute("data-empty", isEmpty && !doc.firstChild!.attrs.list);
+  view.dom.toggleAttribute("data-empty", isEmpty && !doc.firstChild!.attrs.list && !doc.firstChild!.attrs.heading);
 }

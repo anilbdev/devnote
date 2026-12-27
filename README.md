@@ -18,14 +18,14 @@ Any file ending in `.kkn` opens in this editor. So do `.devnote` files, from bef
 
 ## What you can do
 
-**Text.** Type `1.` and a space for a numbered list, or `-` and a space for bullets. Tab and Shift+Tab change the level.
+**Text.** Type `1.` and a space for a numbered list, or `-` and a space for bullets. Tab and Shift+Tab change the level. The toolbar above the block also has headings, text colours and a highlighter. Colours, headings and lists stay when you copy text into apps that accept formatting.
 
 | Format | Windows and Linux | Mac |
 | --- | --- | --- |
 | Bold | `Ctrl+B` | `Cmd+B` |
 | Italic | `Ctrl+I` | `Cmd+I` |
 | Strikethrough | `Ctrl+Alt+X` | `Cmd+Option+X` |
-| Show or hide the toolbar | `Ctrl+Shift+X` | `Cmd+Shift+X` |
+| Hide or show the toolbar | `Ctrl+Shift+X` | `Cmd+Shift+X` |
 
 **Markdown.** Paste a whole answer and it shows rendered, with tables and highlighted code. Code gets its colours even when it has no language name or no ``` around it, as long as it is clearly code. Click it to type in it the way it looks, and press Escape or the tick above the block when you are finished. The button beside the tick shows the markdown itself. Rest the pointer on any button to see what it does. Pasting on the page, outside any block, adds the text as a new markdown block.
 

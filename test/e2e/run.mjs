@@ -305,11 +305,10 @@ const tests = {
     ]);
     assert.equal(note.version, 2);
     assert.equal(await sideBar(), before, "the shortcuts did not reach VS Code");
-    await keyboard.press("Control+Shift+X");
     await frame.locator(".bar").getByLabel("Bold", { exact: true }).waitFor();
     await window.screenshot({ path: path.join(shots, "rich.png") });
     await keyboard.press("Control+Shift+X");
-    assert.equal(await frame.locator(".bar").count(), 0);
+    await until(async () => (await frame.locator(".bar").count()) === 0, "toolbar hidden");
 
     // Undo through the file, then redo, gives the same text.
     await window.waitForTimeout(400);
@@ -329,6 +328,89 @@ const tests = {
     await save(window);
     const { blocks } = await readNote("rich.kkn");
     assert.deepEqual(blocks[1].content, blocks[0].content);
+    await app.close();
+  },
+
+  async "headings and colours, kept when copied to other apps"() {
+    await writeFile(fileIn("colours.kkn"), "");
+    const { app, window, problems } = await launch("colours.kkn");
+    const frame = await editorFrame(window, "input.title");
+    const { keyboard } = window;
+    const press = async (...keys) => {
+      for (const key of keys) await keyboard.press(key);
+    };
+    const button = (name) => frame.locator(".bar").getByLabel(name, { exact: true });
+    const pick = async (menu, choice) => {
+      await button(menu).click();
+      await button(choice).click();
+      assert.equal(await frame.locator(".popup").count(), 0, "the menu closes");
+    };
+    const copied = async () => {
+      await app.evaluate(({ clipboard }) => clipboard.clear());
+      await press("Control+c");
+      let html;
+      await until(async () => (html = await app.evaluate(({ clipboard }) => clipboard.readHTML())) !== "", "copied");
+      return html;
+    };
+
+    await frame.getByText("+ Text").click();
+    await button("Heading").waitFor(); // Without any shortcut.
+    await pick("Heading", "Large heading");
+    await keyboard.type("Plan\nserver ");
+    await pick("Text colour", "Red");
+    await keyboard.type("down");
+    await pick("Text colour", "Normal colour");
+    await keyboard.type(" since ");
+    // With the keyboard only.
+    await button("Highlight").focus();
+    await press("Enter", "ArrowRight", "Enter");
+    await keyboard.type("nine");
+    await button("Highlight").click();
+    await press("Escape"); // Closes the menu, and typing goes on.
+    assert.equal(await frame.locator(".popup").count(), 0);
+    await pick("Highlight", "No highlight");
+    await keyboard.type("\n1. ask\n");
+    await press("Tab");
+    await keyboard.type("Ann");
+    const content = [
+      { heading: 1, text: "Plan" },
+      { text: ["server ", { text: "down", color: "red" }, " since ", { text: "nine", highlight: "green" }] },
+      { list: "ordered", text: "ask" },
+      { list: "ordered", indent: 1, text: "Ann" },
+    ];
+    await save(window);
+    let note = await readNote("colours.kkn");
+    assert.deepEqual([note.version, note.blocks[0].content], [3, content]);
+
+    // Other apps get real colours, headings and lists, in shades for white paper.
+    await press("Control+a");
+    await window.screenshot({ path: path.join(shots, "colours.png") });
+    const html = await copied();
+    assert.match(html, /<h1[^>]*>Plan<\/h1>/);
+    assert.match(html, /<span[^>]*color: rgb\(179, 38, 30\);[^>]*>down</);
+    assert.match(html, /<mark[^>]*background: rgb\(181, 235, 186\);[^>]*>nine</);
+    assert.match(html, /<ol[^>]*><li[^>]*>ask<\/li><ol[^>]*><li[^>]*>Ann</);
+    assert.equal(
+      await app.evaluate(({ clipboard }) => clipboard.readText()).then((text) => text.replaceAll("\r", "")),
+      "Plan\nserver down since nine\n1. ask\n   1. Ann",
+    );
+
+    // Pasted into another text block, nothing is lost.
+    await frame.getByText("+ Text").last().click();
+    await press("Control+v");
+    await save(window);
+    note = await readNote("colours.kkn");
+    assert.deepEqual(note.blocks[1].content, content);
+
+    // View shows the same, copies the same colours, and changes nothing.
+    await frame.locator(".switch").getByText("View").click();
+    await frame.locator(".view .text [data-color=red]").first().waitFor();
+    await frame.evaluate(() => getSelection().selectAllChildren(document.querySelector(".text")));
+    assert.match(await copied(), /<span[^>]*color: rgb\(179, 38, 30\);[^>]*>down</);
+    await until(() => frame.evaluate(() => !("copying" in document.body.dataset)), "colours are back");
+    await window.screenshot({ path: path.join(shots, "colours-view.png") });
+    assert.equal(await isDirty(window), false);
+    assert.deepEqual(problems, []);
     await app.close();
   },
 

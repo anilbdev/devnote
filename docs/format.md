@@ -1,6 +1,6 @@
 # The .kkn file format
 
-Versions 1 and 2. The code that reads and checks files is [src/format.ts](../src/format.ts) and [src/text.ts](../src/text.ts); if this page and the code disagree, one of them has a bug.
+Versions 1 to 3. The code that reads and checks files is [src/format.ts](../src/format.ts) and [src/text.ts](../src/text.ts); if this page and the code disagree, one of them has a bug.
 
 A note is one UTF-8 JSON file, written with two-space indentation. Everything in the note is inside it, pictures included.
 
@@ -36,7 +36,7 @@ A note is one UTF-8 JSON file, written with two-space indentation. Everything in
 | Field | Meaning |
 | --- | --- |
 | `type` | Always `kurukkan-notes` |
-| `version` | A whole number. 2 if a text block has formatted lines, otherwise 1 |
+| `version` | A whole number. 3 if a text block has a heading or a colour, 2 if it has other formatted lines, otherwise 1 |
 | `title` | Optional text |
 | `blocks` | The blocks in page order |
 
@@ -56,25 +56,30 @@ Every block has an `id`, which is non-empty text that is unique in the file and 
 
 There is one entry per line so that Git shows which line changed. A diagram stores no preview, so the picture and the drawing can't disagree. `data` can be copied out to a normal `.excalidraw` file.
 
-## Formatted lines (version 2)
+## Formatted lines (versions 2 and 3)
 
-In a text block, a list item or a line with bold, italic or strikethrough is an object. Every other line stays a string.
+In a text block, a heading, a list item or a line with formatting is an object. Every other line stays a string.
 
 ```json
 [
+  { "heading": 1, "text": "Plan" },
   "A plain line",
   { "list": "ordered", "text": "First step" },
   { "list": "bullet", "indent": 1, "text": "A detail" },
-  { "text": ["This is ", { "text": "important", "bold": true }] }
+  { "text": ["This is ", { "text": "important", "bold": true }] },
+  { "text": ["The server is ", { "text": "down", "color": "red" }] }
 ]
 ```
 
 | Field | Meaning |
 | --- | --- |
+| `heading` | 1 for a large heading, 2 for a medium one, 3 for a small one. Left out if the line is not a heading. A heading can't have `list`. New in version 3 |
 | `list` | `ordered` or `bullet`. Left out if the line is not a list item |
 | `indent` | How far a list item is indented. Left out if 0. The editor goes up to 8 |
 | `start` | The first number of an ordered list. Left out if 1 |
-| `text` | A string, or a list of parts. A part is a string, or an object with `text` and any of `bold`, `italic` and `strike` set to `true` |
+| `text` | A string, or a list of parts. A part is a string, or an object with `text` any of `bold`, `italic` and `strike` set to `true`, and from version 3 `color` and `highlight` |
+
+Colours are names, not exact shades, so that an app can pick ones that are easy to read on its background. `color` is `red`, `orange`, `green`, `blue` or `purple`. `highlight` is `yellow`, `green`, `blue` or `pink`. Show any other name as normal text, and keep it when saving.
 
 ## Pictures
 

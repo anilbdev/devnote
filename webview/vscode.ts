@@ -3,7 +3,7 @@ import type { FromPage } from "../src/messages";
 import type { ScrollPlace } from "./scrollPlace";
 
 /** Kept while the tab is open, also when VS Code reloads the page after a change of tab. */
-type PageState = { place?: ScrollPlace; isView?: boolean; showsToolbar?: boolean };
+type PageState = { place?: ScrollPlace; isView?: boolean; showsToolbar?: boolean; hidesTextToolbar?: boolean };
 
 declare function acquireVsCodeApi(): {
   postMessage(message: FromPage): void;
@@ -17,19 +17,26 @@ export const remember = (state: PageState) => vscode.setState({ ...pageState(), 
 
 const listeners = new Set<() => void>();
 
-/** For Ctrl+Shift+X, in every kind of editor. */
+/** For Ctrl+Shift+X in a markdown block, where the toolbar is long and hidden at first. */
 export function toggleToolbar(): true {
-  remember({ showsToolbar: !pageState().showsToolbar });
+  return change({ showsToolbar: !pageState().showsToolbar });
+}
+
+/** For Ctrl+Shift+X in a text block, where the toolbar is short and shown at first. */
+export function toggleTextToolbar(): true {
+  return change({ hidesTextToolbar: !pageState().hidesTextToolbar });
+}
+
+function change(state: PageState): true {
+  remember(state);
   for (const listener of listeners) listener();
   return true;
 }
 
-export function useShowsToolbar(): boolean {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => pageState().showsToolbar ?? false,
-  );
-}
+const listen = (listener: () => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+
+export const useShowsToolbar = () => useSyncExternalStore(listen, () => pageState().showsToolbar ?? false);
+export const useShowsTextToolbar = () => useSyncExternalStore(listen, () => !pageState().hidesTextToolbar);
