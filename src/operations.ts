@@ -3,7 +3,7 @@
  * extension applies the same one to the file.
  */
 import type { Block, Note } from "./format";
-import type { Line } from "./text";
+import { type Line, versionOf } from "./text";
 
 export type Scene = { [key: string]: unknown };
 
@@ -45,10 +45,8 @@ export function applyOperation(doc: Note, operation: Operation): Note {
     case "setContent":
       return {
         ...doc,
-        // Formatted lines came with version 2. A note without any stays readable to version 1.
-        version: operation.content.some((line) => typeof line !== "string")
-          ? Math.max(doc.version, 2)
-          : doc.version,
+        // Raised only when needed, so that older versions of the app can open the note.
+        version: Math.max(doc.version, versionOf(operation.content)),
         blocks: blocks.with(index, { ...block, content: operation.content }),
       };
     case "setDrawing":

@@ -1,14 +1,18 @@
 /** Pictures for buttons, as SVG text. Most come from Lucide (https://lucide.dev). */
 export {
   ALargeSmall as FORMAT,
+  Ban as NONE,
+  Baseline as TEXT_COLOR,
   Bold as BOLD,
   Check as DONE,
   Code as INLINE_CODE,
   Copy as COPY,
   Grid2x2X as DELETE_TABLE,
+  Heading as HEADING,
   Heading1 as HEADING_1,
   Heading2 as HEADING_2,
   Heading3 as HEADING_3,
+  Highlighter as HIGHLIGHT,
   Italic as ITALIC,
   Link as LINK,
   List as BULLET_LIST,
@@ -18,6 +22,7 @@ export {
   Strikethrough as STRIKE,
   Table as TABLE,
   TextQuote as QUOTE,
+  Type as NORMAL_TEXT,
 } from "lucide-static";
 
 /** Draws a picture in the style of the ones above, which has a square of 24 to draw in. */

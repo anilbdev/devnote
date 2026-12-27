@@ -8,8 +8,17 @@ export type Button = {
   keys?: string;
   run: Command;
   isOn?(state: EditorState): boolean;
+  /** The class of a picture that shows a colour. */
+  className?: string;
 };
-export type ButtonGroup = Button[];
+/** A button that opens a small row of choices. */
+export type Menu = {
+  icon: string;
+  title: string;
+  isOn(state: EditorState): boolean;
+  choices: Button[];
+};
+export type ButtonGroup = (Button | Menu)[];
 
 export const hasMark = (name: string) => (state: EditorState) => {
   const { from, to, empty, $from } = state.selection;
